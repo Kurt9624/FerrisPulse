@@ -1,6 +1,4 @@
-﻿“本项目基于 Ferris-echo/FerrisPulse 魔改，主要为 CRDRAKO KO-ONE 提供兼容。”
-“本项目基于 Ferris-echo/FerrisPulse 魔改，主要为 CRDRAKO KO-ONE 提供兼容。”
-“本项目基于 Ferris-echo/FerrisPulse 魔改，主要为 CRDRAKO KO-ONE 提供兼容。”
+﻿本项目基于 Ferris-echo/FerrisPulse 修改而来，主要针对 CRDRAKO KO-ONE 进行了兼容适配。
 
 
 
