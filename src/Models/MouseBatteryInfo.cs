@@ -79,6 +79,25 @@ namespace RazerBatteryTray
         public int PollingRate { get; set; }
         public int[] SupportedPollingRates { get; set; }
         public int MaxPollingRate { get; set; }
+        public bool CompetitiveMode { get; set; }
+        // 独立传感器 Hyper Mode（与 20K 竞技模式分属不同固件指令）
+        public bool HyperMode { get; set; }
+        // Speed Click 双按键独立开关（Slot 1 = 左键, Slot 2 = 右键）
+        public bool SpeedClickSlot1 { get; set; }
+        public bool SpeedClickSlot2 { get; set; }
+        // 静默高度 (LOD)，单位为 0.1mm（例如 7=0.7mm, 10=1mm, 20=2mm；0 表示未知/不支持）
+        public int LodTenthsMm { get; set; }
+        public int[] SupportedLodTenthsMm { get; set; }
+
+        public static string FormatLodTenthsMm(int tenthsMm)
+        {
+            if (tenthsMm <= 0) return "";
+            if ((tenthsMm % 10) == 0)
+            {
+                return (tenthsMm / 10).ToString() + "mm";
+            }
+            return string.Format("{0}.{1}mm", tenthsMm / 10, tenthsMm % 10);
+        }
         public int BatteryVoltageMv { get; set; }
         // 任意 DPI 数值的写入能力，与选择现有板载档位分开判断。
         public bool? SupportsDpiWrite { get; set; }
@@ -197,6 +216,7 @@ namespace RazerBatteryTray
                 if (Brand == "Ironcat" || Brand == "因科特") return Color.FromArgb(255, 87, 34);
                 if (Brand == "KZZI" || Brand == "珂芝") return Color.FromArgb(0, 188, 212);
                 if (Brand == "Zaopin" || Brand == "皂品") return Color.FromArgb(255, 145, 0);
+                if (Brand == "CRDRAKO") return Color.FromArgb(0, 230, 118);
                 if (Brand == "Razer" || Brand == "雷蛇") return Color.FromArgb(0, 230, 118);
                 return Color.FromArgb(0, 230, 118);
             }

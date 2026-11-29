@@ -28,10 +28,10 @@ namespace RazerBatteryTray
         {
             base.OnPaint(e);
             Graphics g = e.Graphics;
-            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : Color.FromArgb(25, 27, 34));
+            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : UiTheme.Surface);
             g.Clear(parentBg);
             int y = Height / 2;
-            using (Pen pen = new Pen(Color.FromArgb(38, 42, 54), 1f))
+            using (Pen pen = new Pen(UiTheme.Border, 1f))
             {
                 g.DrawLine(pen, 0, y, Width, y);
             }

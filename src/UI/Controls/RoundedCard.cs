@@ -42,6 +42,8 @@ namespace RazerBatteryTray
 
         public Color BorderColor { get; set; }
         public int CornerRadius { get; set; }
+        public int[] DividerYPositions { get; set; }
+        public Rectangle[] WellRects { get; set; }
 
         protected override CreateParams CreateParams
         {
@@ -56,8 +58,8 @@ namespace RazerBatteryTray
 
         public RoundedCard()
         {
-            cardColor = Color.FromArgb(25, 27, 34);
-            BorderColor = Color.FromArgb(42, 46, 58);
+            cardColor = UiTheme.Surface;
+            BorderColor = UiTheme.Border;
             CornerRadius = 10;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             base.BackColor = cardColor;
@@ -129,6 +131,51 @@ namespace RazerBatteryTray
                     using (Pen pen = new Pen(BorderColor, 1f))
                     {
                         g.DrawPath(pen, path);
+                    }
+                }
+
+                // OpenMouse .om-panel top inner sheen (disabled on OLED)
+                if (!UiTheme.IsOledMode && UiTheme.TopSheen != Color.Transparent && Width > CornerRadius * 2 + 4)
+                {
+                    using (Pen sheen = new Pen(UiTheme.TopSheen, 1f))
+                    {
+                        g.DrawLine(sheen, CornerRadius, 1, Width - CornerRadius - 1, 1);
+                    }
+                }
+            }
+
+            if (WellRects != null && WellRects.Length > 0)
+            {
+                int wr = Math.Max(4, CornerRadius - 3);
+                using (SolidBrush wb = new SolidBrush(UiTheme.Well))
+                using (Pen wp = new Pen(UiTheme.Border, 1f))
+                {
+                    for (int i = 0; i < WellRects.Length; i++)
+                    {
+                        Rectangle r = WellRects[i];
+                        if (r.Width > 8 && r.Height > 8)
+                        {
+                            using (GraphicsPath gp = GetRoundedRectangle(r, wr))
+                            {
+                                g.FillPath(wb, gp);
+                                g.DrawPath(wp, gp);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (DividerYPositions != null && DividerYPositions.Length > 0 && BorderColor != Color.Transparent)
+            {
+                using (Pen divPen = new Pen(BorderColor, 1f))
+                {
+                    for (int i = 0; i < DividerYPositions.Length; i++)
+                    {
+                        int dy = DividerYPositions[i];
+                        if (dy > 2 && dy < Height - 2)
+                        {
+                            g.DrawLine(divPen, 1, dy, Width - 2, dy);
+                        }
                     }
                 }
             }

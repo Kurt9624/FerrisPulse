@@ -71,6 +71,28 @@ namespace RazerBatteryTray
         protected override void OnMouseEnter(EventArgs e) { if (!Enabled || isReadOnly) return; base.OnMouseEnter(e); isHovered = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { if (!Enabled || isReadOnly) return; base.OnMouseLeave(e); isHovered = false; Invalidate(); }
 
+        private static Color BlendColor(Color a, Color b, float t)
+        {
+            if (t < 0f) t = 0f;
+            if (t > 1f) t = 1f;
+            int r = (int)Math.Round(a.R + (b.R - a.R) * t);
+            int g = (int)Math.Round(a.G + (b.G - a.G) * t);
+            int bl = (int)Math.Round(a.B + (b.B - a.B) * t);
+            return Color.FromArgb(Math.Max(0, Math.Min(255, r)), Math.Max(0, Math.Min(255, g)), Math.Max(0, Math.Min(255, bl)));
+        }
+
+        private static bool IsBrightColor(Color c)
+        {
+            return (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 145.0;
+        }
+
+        private bool useKeyStyle = true;
+        public bool UseKeyStyle
+        {
+            get { return useKeyStyle; }
+            set { if (useKeyStyle != value) { useKeyStyle = value; Invalidate(); } }
+        }
+
         protected override void OnPaint(PaintEventArgs pevent)
         {
             base.OnPaint(pevent);
@@ -78,52 +100,63 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : Color.FromArgb(25, 27, 34));
+            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : UiTheme.Surface);
             g.Clear(parentBg);
 
             Color bg;
             Color border;
             Color fg;
+            bool isLight = UiTheme.IsLightMode;
+            Color readableAccent = UiTheme.GetReadableTextAccent(accentColor);
+            bool drawAccentBar = false;
 
             if (!Enabled || isReadOnly)
             {
                 if (isSelected)
                 {
-                    bg = Color.FromArgb(20, 32, 24);
-                    border = Color.FromArgb(35, 75, 45);
-                    fg = Color.FromArgb(90, 140, 105);
+                    bg = BlendColor(UiTheme.Well, UiTheme.Key, 0.55f);
+                    border = BlendColor(UiTheme.Border, accentColor, isLight ? 0.35f : 0.28f);
+                    fg = BlendColor(UiTheme.Faint, readableAccent, 0.45f);
                 }
                 else
                 {
-                    bg = Color.FromArgb(22, 24, 30);
-                    border = Color.FromArgb(36, 40, 48);
-                    fg = Color.FromArgb(80, 85, 95);
+                    bg = UiTheme.Well;
+                    border = UiTheme.Border;
+                    fg = UiTheme.Faint;
                 }
             }
             else if (isSelected)
             {
                 if (isPreset)
                 {
-                    bg = isHovered ? Color.FromArgb(24, 48, 32) : Color.FromArgb(18, 34, 24);
-                    border = isHovered ? Color.FromArgb(0, 230, 118) : Color.FromArgb(0, 180, 80);
-                    fg = isHovered ? Color.White : Color.FromArgb(140, 240, 180);
+                    bg = isHovered ? BlendColor(UiTheme.Well, accentColor, isLight ? 0.16f : 0.18f) : BlendColor(UiTheme.Well, accentColor, isLight ? 0.10f : 0.12f);
+                    border = isHovered ? readableAccent : BlendColor(UiTheme.BorderStrong, accentColor, 0.65f);
+                    fg = isHovered ? UiTheme.Text : readableAccent;
+                }
+                else if (useKeyStyle)
+                {
+                    // OpenMouse elevated --key cap with crisp bottom accent bar indicator
+                    bg = isHovered ? BlendColor(UiTheme.Key, UiTheme.Text, isLight ? 0.03f : 0.06f) : UiTheme.Key;
+                    border = UiTheme.BorderStrong;
+                    fg = UiTheme.Text;
+                    drawAccentBar = true;
                 }
                 else
                 {
-                    bg = isHovered ? ControlPaint.Light(accentColor, 0.15f) : accentColor;
+                    bg = isHovered ? (isLight ? ControlPaint.Dark(accentColor, 0.06f) : ControlPaint.Light(accentColor, 0.12f)) : accentColor;
                     border = accentColor;
-                    fg = Color.FromArgb(10, 24, 15);
+                    fg = IsBrightColor(accentColor) ? Color.FromArgb(24, 24, 27) : Color.FromArgb(250, 250, 250);
                 }
             }
             else
             {
-                bg = isHovered ? Color.FromArgb(38, 42, 54) : Color.FromArgb(28, 30, 38);
-                border = isHovered ? Color.FromArgb(80, 88, 108) : Color.FromArgb(48, 52, 65);
-                fg = isHovered ? Color.White : Color.FromArgb(180, 188, 205);
+                bg = isHovered ? UiTheme.Surface2 : UiTheme.Well;
+                border = isHovered ? UiTheme.BorderStrong : UiTheme.Border;
+                fg = isHovered ? UiTheme.Text : UiTheme.Muted;
             }
 
             float ratio = Math.Max(0.55f, Height > 0 ? Height / 28.0f : 1.0f);
-            int cornerR = Math.Max(3, (int)Math.Round(6 * ratio));
+            int cornerR = Math.Max(3, (int)Math.Round(5 * ratio));
             Rectangle rect = new Rectangle(0, 0, Math.Max(4, Width - 1), Math.Max(4, Height - 1));
             using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rect, cornerR))
             {
@@ -137,12 +170,31 @@ namespace RazerBatteryTray
                 }
             }
 
+            if (drawAccentBar && Width >= 18 && Height >= 16)
+            {
+                if (!UiTheme.IsOledMode && UiTheme.TopSheen != Color.Transparent)
+                {
+                    using (Pen sheen = new Pen(UiTheme.TopSheen, 1f))
+                    {
+                        g.DrawLine(sheen, cornerR, 1, Width - cornerR - 1, 1);
+                    }
+                }
+                int barW = Math.Max(10, Math.Min(22, (int)Math.Round(16 * ratio)));
+                int barH = Math.Max(2, (int)Math.Round(2 * ratio));
+                int barX = (Width - barW) / 2;
+                int barY = Height - barH - Math.Max(2, (int)Math.Round(2 * ratio));
+                using (SolidBrush ab = new SolidBrush(readableAccent))
+                {
+                    g.FillRectangle(ab, barX, barY, barW, barH);
+                }
+            }
+
             Font useFont = (isSelected && Font.Style != FontStyle.Bold) ? new Font(Font, FontStyle.Bold) : Font;
             Font drawFont = useFont;
             Font tempFont = null;
             try
             {
-                int safeW = Math.Max(8, Width - 4);
+                int safeW = Math.Max(8, Width - 6);
                 Size sz = TextRenderer.MeasureText(g, Text, drawFont, new Size(int.MaxValue, int.MaxValue),
                     TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
                 if (sz.Width > safeW && drawFont.Size > 4.0f)
@@ -153,7 +205,10 @@ namespace RazerBatteryTray
                     drawFont = tempFont;
                 }
 
-                TextRenderer.DrawText(g, Text, drawFont, ClientRectangle, fg,
+                Rectangle textRect = drawAccentBar
+                    ? new Rectangle(0, 0, Width, Math.Max(8, Height - Math.Max(2, (int)Math.Round(3 * ratio))))
+                    : ClientRectangle;
+                TextRenderer.DrawText(g, Text, drawFont, textRect, fg,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
             finally

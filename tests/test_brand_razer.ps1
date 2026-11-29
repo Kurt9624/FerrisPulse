@@ -342,6 +342,7 @@ Invoke-TestCase "Razer.UiKeyboardVsMouseRouting" {
         $ms = [Activator]::CreateInstance($infoType)
         $ms.Brand = "Razer"; $ms.DeviceId = "Razer:1532:00B7"; $ms.DeviceName = "Razer DeathAdder V3 Pro"
         $ms.Category = [Enum]::Parse($catType, "Mouse"); $ms.IsConnected = $true; $ms.BatteryPercent = 80
+        [void]$tMain.GetMethod("SelectDeviceSubTab", $bfNonPubInst).Invoke($form, @([int]1))
         [void]$mUpdate.Invoke($form, @($ms, [System.Drawing.Color]::FromArgb(0, 255, 0)))
 
         Assert-True ($tMain.GetField("lblDpiTitle", $bfNonPubInst).GetValue($form).Visible) "Mouse shows lblDpiTitle"

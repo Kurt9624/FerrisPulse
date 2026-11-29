@@ -163,7 +163,7 @@ namespace RazerBatteryTray
                 {
                     this.UpdateStyles();
                     SetWindowPos(this.Handle, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                    ModernThemeHelper.ApplyModernWin11Theme(this.Handle);
+                    ModernThemeHelper.ApplyModernWin11Theme(this.Handle, UiTheme.IsLightMode);
                     ModernThemeHelper.ApplyFramelessLegacyShadowIfNeeded(this.Handle);
                 }
                 catch { }
@@ -209,6 +209,7 @@ namespace RazerBatteryTray
             }
 
             modernChromeEnabled = true;
+            ApplyZincDialogTheme();
             LayoutModernChrome();
             modernChromeTitleBar.BringToFront();
 
@@ -223,6 +224,155 @@ namespace RazerBatteryTray
                         RequestModernChromeClose();
                     }
                 };
+            }
+        }
+
+        private static bool IsNeutralDarkFill(Color c)
+        {
+            if (c.A < 255) return false;
+            int max = Math.Max(c.R, Math.Max(c.G, c.B));
+            int min = Math.Min(c.R, Math.Min(c.G, c.B));
+            return max <= 75 && (max - min) <= 28;
+        }
+
+        private static bool IsNeutralLightText(Color c)
+        {
+            if (c.A < 255) return false;
+            int max = Math.Max(c.R, Math.Max(c.G, c.B));
+            int min = Math.Min(c.R, Math.Min(c.G, c.B));
+            return min >= 90 && (max - min) <= 42;
+        }
+
+        private static bool IsLegacyAccentGreen(Color c)
+        {
+            return c.A == 255 && c.R <= 55 && c.G >= 150 && c.B <= 140;
+        }
+
+        protected virtual void ApplyZincDialogTheme()
+        {
+            if (!modernChromeEnabled) return;
+            this.BackColor = UiTheme.Bg;
+            this.ForeColor = UiTheme.Text;
+            if (modernChromeTitleBar != null)
+            {
+                modernChromeTitleBar.BackColor = this.BackColor;
+            }
+            ApplyZincThemeToControlsRecursive(this.Controls);
+        }
+
+        private void ApplyZincThemeToControlsRecursive(Control.ControlCollection controls)
+        {
+            if (controls == null) return;
+            Color primary = UiTheme.Primary;
+            Color primaryText = UiTheme.IsBrightColor(primary) ? Color.FromArgb(13, 13, 14) : Color.White;
+            Color primaryHover = UiTheme.IsLightMode ? ControlPaint.Dark(primary, 0.08f) : ControlPaint.Light(primary, 0.08f);
+            Color primaryPressed = ControlPaint.Dark(primary, 0.14f);
+
+            for (int i = 0; i < controls.Count; i++)
+            {
+                Control c = controls[i];
+                if (c == null || c == modernChromeTitleBar) continue;
+
+                RoundedCard card = c as RoundedCard;
+                if (card != null)
+                {
+                    if (IsNeutralDarkFill(card.CardColor))
+                    {
+                        card.CardColor = UiTheme.Surface;
+                        card.BorderColor = UiTheme.Border;
+                    }
+                }
+                else if (c is ModernButton)
+                {
+                    ModernButton btn = (ModernButton)c;
+                    if (IsLegacyAccentGreen(btn.NormalColor))
+                    {
+                        btn.NormalColor = primary;
+                        btn.HoverColor = primaryHover;
+                        btn.PressedColor = primaryPressed;
+                        btn.BorderColor = primary;
+                        btn.TextColor = primaryText;
+                        btn.ForeColor = primaryText;
+                    }
+                    else if (IsNeutralDarkFill(btn.NormalColor))
+                    {
+                        btn.NormalColor = UiTheme.Surface2;
+                        btn.HoverColor = UiTheme.Surface3;
+                        btn.PressedColor = UiTheme.Border;
+                        if (btn.BorderColor != Color.Transparent) btn.BorderColor = UiTheme.BorderStrong;
+                        if (IsNeutralLightText(btn.ForeColor) || btn.ForeColor == Control.DefaultForeColor) btn.ForeColor = UiTheme.Text;
+                        if (IsNeutralLightText(btn.TextColor)) btn.TextColor = UiTheme.Text;
+                        else if (IsLegacyAccentGreen(btn.TextColor)) btn.TextColor = UiTheme.GetReadableTextAccent(primary);
+                    }
+                }
+                else if (c is ModernSegmentButton)
+                {
+                    ModernSegmentButton seg = (ModernSegmentButton)c;
+                    seg.AccentColor = primary;
+                }
+                else if (c is ModernCheckBox)
+                {
+                    ModernCheckBox chk = (ModernCheckBox)c;
+                    chk.AccentColor = primary;
+                    chk.ForeColor = UiTheme.Text;
+                }
+                else if (c is ModernInputBox)
+                {
+                    ModernInputBox inp = (ModernInputBox)c;
+                    inp.FillColor = UiTheme.Surface2;
+                    inp.ForeColor = UiTheme.Text;
+                    inp.AccentBorderColor = primary;
+                }
+                else if (c is ModernProcessListControl)
+                {
+                    c.BackColor = UiTheme.Well;
+                }
+                else if (c is PriorityReorderControl)
+                {
+                    c.BackColor = UiTheme.Bg;
+                }
+                else if (c is DpiStageRowControl)
+                {
+                    c.BackColor = UiTheme.Surface;
+                }
+                else if (c is ModernDarkScrollPanel)
+                {
+                    c.BackColor = UiTheme.Surface;
+                }
+                else if (c is TextBox || c is NumericUpDown)
+                {
+                    c.BackColor = UiTheme.Surface2;
+                    c.ForeColor = UiTheme.Text;
+                }
+                else if (c is Label)
+                {
+                    Label lbl = (Label)c;
+                    if (lbl.BackColor != Color.Transparent && IsNeutralDarkFill(lbl.BackColor))
+                    {
+                        lbl.BackColor = Color.Transparent;
+                    }
+                    if (IsLegacyAccentGreen(lbl.ForeColor))
+                    {
+                        lbl.ForeColor = UiTheme.Text;
+                    }
+                    else if (IsNeutralLightText(lbl.ForeColor))
+                    {
+                        int lum = (int)(0.299 * lbl.ForeColor.R + 0.587 * lbl.ForeColor.G + 0.114 * lbl.ForeColor.B);
+                        lbl.ForeColor = (lum >= 200) ? UiTheme.Text : ((lum >= 135) ? UiTheme.Muted : UiTheme.Faint);
+                    }
+                }
+                else if (c is Panel && !(c is RoundedCard))
+                {
+                    if (IsNeutralDarkFill(c.BackColor))
+                    {
+                        c.BackColor = UiTheme.Bg;
+                    }
+                }
+
+                if (c.HasChildren)
+                {
+                    ApplyZincThemeToControlsRecursive(c.Controls);
+                }
             }
         }
 
@@ -257,17 +407,17 @@ namespace RazerBatteryTray
                     modernChromeCloseButton.Size = new Size(closeSize, closeSize);
                     modernChromeCloseButton.Location = new Point(Math.Max(0, barW - sidePad - closeSize), topInset + Math.Max(0, (rowH - closeSize) / 2));
                     modernChromeCloseButton.CornerRadius = Math.Max(5, Scale(7));
-                    modernChromeCloseButton.NormalColor = Color.FromArgb(28, 32, 42);
-                    modernChromeCloseButton.BorderColor = Color.FromArgb(44, 50, 64);
-                    modernChromeCloseButton.HoverColor = Color.FromArgb(215, 45, 58);
-                    modernChromeCloseButton.PressedColor = Color.FromArgb(175, 28, 42);
-                    modernChromeCloseButton.ForeColor = Color.FromArgb(182, 192, 212);
+                    modernChromeCloseButton.NormalColor = UiTheme.Surface2;
+                    modernChromeCloseButton.BorderColor = UiTheme.Border;
+                    modernChromeCloseButton.HoverColor = Color.FromArgb(220, 38, 38);
+                    modernChromeCloseButton.PressedColor = Color.FromArgb(185, 28, 28);
+                    modernChromeCloseButton.ForeColor = UiTheme.Muted;
                 }
 
                 if (modernChromeTitleLabel != null)
                 {
                     int rightLimit = (modernChromeCloseButton != null ? modernChromeCloseButton.Left : barW) - Scale(10);
-                    modernChromeTitleLabel.ForeColor = Color.FromArgb(242, 246, 255);
+                    modernChromeTitleLabel.ForeColor = UiTheme.Text;
                     modernChromeTitleLabel.Font = DpiScaleHelper.GetCachedScaledFont("Microsoft YaHei UI", 13.0F, FontStyle.Bold, this.dpiScale);
                     modernChromeTitleLabel.Bounds = new Rectangle(sidePad, topInset, Math.Max(40, rightLimit - sidePad), rowH);
                 }
@@ -320,7 +470,7 @@ namespace RazerBatteryTray
             base.OnPaint(e);
             if (modernChromeEnabled && modernChromeDrawBorder)
             {
-                using (Pen borderPen = new Pen(Color.FromArgb(42, 46, 58), 1))
+                using (Pen borderPen = new Pen(UiTheme.Border, 1))
                 {
                     e.Graphics.DrawRectangle(borderPen, 0, 0, this.Width - 1, this.Height - 1);
                 }
@@ -387,7 +537,7 @@ namespace RazerBatteryTray
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            ModernThemeHelper.ApplyModernWin11Theme(this.Handle);
+            ModernThemeHelper.ApplyModernWin11Theme(this.Handle, UiTheme.IsLightMode);
             if (UseNativeDwmFramelessAnimation && this.FormBorderStyle == FormBorderStyle.None)
             {
                 ModernThemeHelper.ApplyFramelessLegacyShadowIfNeeded(this.Handle);
@@ -416,6 +566,7 @@ namespace RazerBatteryTray
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            ApplyZincDialogTheme();
             // 二次兜底：若子类构造函数在 Controls.Add 之前触发了 Handle 创建（如设置 MinimumSize），
             // 此处在所有子控件完整挂载后再执行一次幂等字体与 DPI 缩放同步。
             OnApplyDpiScale(this.dpiScale);
@@ -441,7 +592,7 @@ namespace RazerBatteryTray
 
             if (m.Msg == NativeMethods.WM_DPICHANGED)
             {
-                int newDpiX = m.WParam.ToInt32() & 0xFFFF;
+                int newDpiX = unchecked((int)m.WParam.ToInt64()) & 0xFFFF;
                 float newScale = newDpiX / 96.0f;
                 if (newScale < DpiScaleHelper.MinScale) newScale = DpiScaleHelper.MinScale;
 
@@ -460,7 +611,10 @@ namespace RazerBatteryTray
 
             if (modernChromeEnabled && modernChromeTitleBar != null && m.Msg == 0x84 && (int)m.Result == 1)
             {
-                Point pt = this.PointToClient(new Point(m.LParam.ToInt32()));
+                int lp = unchecked((int)m.LParam.ToInt64());
+                int screenX = (short)(lp & 0xFFFF);
+                int screenY = (short)((lp >> 16) & 0xFFFF);
+                Point pt = this.PointToClient(new Point(screenX, screenY));
                 if (pt.Y >= 0 && pt.Y <= modernChromeTitleBar.Bottom)
                 {
                     if (modernChromeCloseButton != null)

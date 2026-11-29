@@ -73,64 +73,76 @@ namespace RazerBatteryTray
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            g.Clear(BackColor);
+            Color clearBg = (Parent != null) ? Parent.BackColor : UiTheme.Surface;
+            g.Clear(clearBg);
 
             int w = Width;
             int h = Height;
-            int r = Math.Max(3, (int)(8 * DpiScale));
+            int r = Math.Max(4, (int)(6 * DpiScale));
 
-            Color bg = IsHovered ? Color.FromArgb(32, 36, 46) : Color.FromArgb(25, 27, 34);
-            Color border = IsHovered ? AccentColor : Color.FromArgb(45, 50, 65);
+            Color bg = IsHovered ? UiTheme.Surface2 : UiTheme.Surface;
+            Color border = IsHovered ? UiTheme.BorderStrong : UiTheme.Border;
 
             using (var path = RoundedCard.GetRoundedRectangle(new Rectangle(0, 0, w - 1, h - 1), r))
             {
                 using (var brush = new SolidBrush(bg)) g.FillPath(brush, path);
-                using (var pen = new Pen(border, IsHovered ? 1.5f : 1.0f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(border, 1.0f)) g.DrawPath(pen, path);
             }
 
             // 1. Icon (left) - Vector centered!
-            int iconBoxSize = (int)(22 * DpiScale);
+            int iconBoxSize = (int)(20 * DpiScale);
             int iconX = (int)(10 * DpiScale);
             int iconY = (h - iconBoxSize) / 2;
             Rectangle iconRect = new Rectangle(iconX, iconY, iconBoxSize, iconBoxSize);
-            ModernThemeHelper.DrawModernDeviceIcon(g, iconRect, Category, AccentColor);
+            Color readableAccent = UiTheme.GetReadableTextAccent(AccentColor);
+            ModernThemeHelper.DrawModernDeviceIcon(g, iconRect, Category, readableAccent);
 
             // 2. Chevron "▾" (far right)
             int chvW = (int)(14 * DpiScale);
-            int chvX = w - (int)(14 * DpiScale);
+            int chvX = w - (int)(12 * DpiScale);
             using (var chvFont = DpiScaleHelper.CreateScaledFont("Segoe UI", 9F, FontStyle.Bold, DpiScale))
             {
                 Rectangle chvRect = new Rectangle(chvX - chvW, 0, chvW + (int)(4 * DpiScale), h);
-                TextRenderer.DrawText(g, "▾", chvFont, chvRect, Color.FromArgb(150, 160, 180),
+                TextRenderer.DrawText(g, "▾", chvFont, chvRect, UiTheme.Muted,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
 
-            // 3. Battery Pill
+            // 3. Battery Pill (HyperDrako .pill style)
             int pW = 0;
-            using (var battFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.2F, FontStyle.Bold, DpiScale))
+            using (var battFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.0F, FontStyle.Bold, DpiScale))
             {
                 string bStr = BatteryText ?? "";
                 var bSz = TextRenderer.MeasureText(bStr, battFont, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding);
-                pW = bSz.Width + Math.Max(8, (int)(12 * DpiScale));
-                int pH = Math.Max(12, (int)(20 * DpiScale));
+                int dotSpan = Math.Max(8, (int)(10 * DpiScale));
+                pW = bSz.Width + dotSpan + Math.Max(10, (int)(12 * DpiScale));
+                int pH = Math.Max(14, (int)(20 * DpiScale));
                 int pX = chvX - chvW - pW - Math.Max(4, (int)(6 * DpiScale));
                 int pY = (h - pH) / 2;
                 Rectangle pillRect = new Rectangle(pX, pY, pW, pH);
 
-                using (var pPath = RoundedCard.GetRoundedRectangle(pillRect, Math.Max(2, (int)(4 * DpiScale))))
+                using (var pPath = RoundedCard.GetRoundedRectangle(pillRect, Math.Max(3, (int)(5 * DpiScale))))
                 {
-                    using (var pBrush = new SolidBrush(Color.FromArgb(30, AccentColor.R, AccentColor.G, AccentColor.B)))
+                    using (var pBrush = new SolidBrush(UiTheme.Surface2))
                     {
                         g.FillPath(pBrush, pPath);
                     }
-                    using (var pPen = new Pen(Color.FromArgb(80, AccentColor.R, AccentColor.G, AccentColor.B), 1f))
+                    using (var pPen = new Pen(UiTheme.Border, 1f))
                     {
                         g.DrawPath(pPen, pPath);
                     }
                 }
 
-                TextRenderer.DrawText(g, bStr, battFont, pillRect, AccentColor,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                int dotD = Math.Max(5, (int)Math.Round(5.5f * DpiScale));
+                int dotX = pX + Math.Max(5, (int)(6 * DpiScale));
+                int dotY = pY + (pH - dotD) / 2;
+                using (var dotB = new SolidBrush(readableAccent))
+                {
+                    g.FillEllipse(dotB, dotX, dotY, dotD, dotD);
+                }
+
+                Rectangle txtRect = new Rectangle(dotX + dotD + Math.Max(3, (int)(4 * DpiScale)), pY, Math.Max(10, pW - dotSpan - Math.Max(6, (int)(8 * DpiScale))), pH);
+                TextRenderer.DrawText(g, bStr, battFont, txtRect, UiTheme.Text,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
 
             // 4. Device Name (truncated if necessary)
@@ -138,10 +150,10 @@ namespace RazerBatteryTray
             int maxNameW = chvX - chvW - pW - nameX - (int)(12 * DpiScale);
             if (maxNameW < 30) maxNameW = 30;
 
-            using (var nameFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 9.2F, FontStyle.Bold, DpiScale))
+            using (var nameFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 9.0F, FontStyle.Bold, DpiScale))
             {
                 Rectangle nameRect = new Rectangle(nameX, 0, maxNameW, h);
-                TextRenderer.DrawText(g, DeviceName ?? "", nameFont, nameRect, Color.FromArgb(240, 243, 250),
+                TextRenderer.DrawText(g, DeviceName ?? "", nameFont, nameRect, UiTheme.Text,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             }
         }

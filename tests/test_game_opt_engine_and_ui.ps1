@@ -93,29 +93,24 @@ Invoke-TestCase "2. 品牌支持矩阵、FDAS 合并、动态切档、音效缓�
             Assert-True (-not [bool]$mSupp.Invoke($form, @($nm))) "$cat excluded from game opt"
         }
 
-        # Expand / retract performance card + btnManageGames visibility
+        # Expand / retract GameOpt card on Tab 1 + btnManageGames visibility
         $mSetOpt = $tMain.GetMethod("SetAutoGameOptEnabled", $BF)
         $mUpdPerf = $tMain.GetMethod("UpdatePerformanceSection", $BF)
+        $mSelTab = $tMain.GetMethod("SelectMainTab", $BF)
         $tMain.GetField("selectedDevice", $BF).SetValue($form, $fdasMouse)
+        $mSelTab.Invoke($form, @([int]1)) | Out-Null
         $mSetOpt.Invoke($form, @($true)) | Out-Null
         $mUpdPerf.Invoke($form, @($fdasMouse, [System.Drawing.Color]::Lime)) | Out-Null
-        $cardPerf = $tMain.GetField("cardPerformance", $BF).GetValue($form)
+        $cardGame = $tMain.GetField("cardGameOpt", $BF).GetValue($form)
         $btnManage = $tMain.GetField("btnManageGames", $BF).GetValue($form)
         $scale = [float]$tMain.GetField("dpiScale", $BF).GetValue($form)
-        $expH = [int](255 * $scale); $retH = [int](148 * $scale)
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        while ($cardPerf.Height -lt ($expH - 5) -and $sw.ElapsedMilliseconds -lt 1500) {
-            [Threading.Thread]::Sleep(25); [System.Windows.Forms.Application]::DoEvents()
-        }
-        Assert-True ($cardPerf.Height -ge ($expH - 5) -and $btnManage.Visible) "Perf card expanded & btnManageGames visible"
+        $expH = [int](226 * $scale); $retH = [int](106 * $scale)
+        Assert-True ($cardGame.Visible -and $cardGame.Height -ge ($expH - 5) -and $btnManage.Visible) "GameOpt card expanded & btnManageGames visible"
 
         $mSetOpt.Invoke($form, @($false)) | Out-Null
         $mUpdPerf.Invoke($form, @($fdasMouse, [System.Drawing.Color]::Lime)) | Out-Null
-        $sw.Restart()
-        while ($cardPerf.Height -gt ($retH + 10) -and $sw.ElapsedMilliseconds -lt 1500) {
-            [Threading.Thread]::Sleep(25); [System.Windows.Forms.Application]::DoEvents()
-        }
-        Assert-True ($cardPerf.Height -le ($retH + 10) -and -not $btnManage.Visible) "Perf card retracted & btnManageGames hidden"
+        Assert-True ($cardGame.Height -le ($retH + 10) -and -not $btnManage.Visible) "GameOpt card retracted & btnManageGames hidden"
+        $mSelTab.Invoke($form, @([int]0)) | Out-Null
 
         # Active game profile matching + dynamic badge update
         $curProc = [Diagnostics.Process]::GetCurrentProcess().ProcessName + ".exe"

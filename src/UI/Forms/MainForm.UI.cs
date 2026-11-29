@@ -28,8 +28,8 @@ namespace RazerBatteryTray
             this.MinimizeBox = true;
             this.KeyPreview = true;
             this.StartPosition = FormStartPosition.Manual;
-            this.BackColor = Color.FromArgb(18, 19, 23);
-            this.ForeColor = Color.White;
+            this.BackColor = UiTheme.Bg;
+            this.ForeColor = UiTheme.Text;
             this.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
             this.ShowInTaskbar = true;
             this.DoubleBuffered = true;
@@ -53,213 +53,253 @@ namespace RazerBatteryTray
                 }
             };
 
-            int padX = (int)(18 * dpiScale);
-            int baseW = (int)(486 * dpiScale);
-            int cardW = baseW - (padX * 2);
-
-            // ================= TOP BAR: SCHEME B FOCUS SELECTOR + BUTTONS =================
-            int barH = (int)(38 * dpiScale);
-            int btnSize = barH;
-            int topGap = (int)(6 * dpiScale);
-            int selectorW = cardW - (btnSize * 3) - (topGap * 3);
-
-            focusDeviceSelector = new FocusDeviceSelector();
-            focusDeviceSelector.DpiScale = dpiScale;
-            focusDeviceSelector.Location = new Point(padX, (int)(12 * dpiScale));
-            focusDeviceSelector.Size = new Size(selectorW, barH);
-            focusDeviceSelector.SelectorClicked += () => {
-                ToggleDeviceSwitcherFlyout();
-            };
-            this.Controls.Add(focusDeviceSelector);
-
-            btnTopPriority = new ModernButton();
-            btnTopPriority.Text = "📶";
-            btnTopPriority.Font = new Font("Segoe UI Emoji", 10F);
-            btnTopPriority.CornerRadius = (int)(8 * dpiScale);
-            btnTopPriority.NormalColor = Color.FromArgb(25, 27, 34);
-            btnTopPriority.HoverColor = Color.FromArgb(36, 40, 52);
-            btnTopPriority.PressedColor = Color.FromArgb(20, 22, 28);
-            btnTopPriority.BorderColor = Color.FromArgb(45, 50, 65);
-            btnTopPriority.ForeColor = Color.White;
-            btnTopPriority.Location = new Point(padX + selectorW + topGap, (int)(12 * dpiScale));
-            btnTopPriority.Size = new Size(btnSize, barH);
-            btnTopPriority.Click += (s, e) => {
-                if (switcherFlyout != null && !switcherFlyout.IsDisposed && switcherFlyout.Visible) switcherFlyout.Close();
-                OpenPriorityManager();
-            };
-            this.Controls.Add(btnTopPriority);
-
-            btnTopAddDevice = new ModernButton();
-            btnTopAddDevice.Text = "➕";
-            btnTopAddDevice.Font = new Font("Segoe UI Emoji", 10F);
-            btnTopAddDevice.CornerRadius = (int)(8 * dpiScale);
-            btnTopAddDevice.NormalColor = Color.FromArgb(25, 27, 34);
-            btnTopAddDevice.HoverColor = Color.FromArgb(36, 40, 52);
-            btnTopAddDevice.PressedColor = Color.FromArgb(20, 22, 28);
-            btnTopAddDevice.BorderColor = Color.FromArgb(45, 50, 65);
-            btnTopAddDevice.ForeColor = Color.White;
-            btnTopAddDevice.Location = new Point(padX + selectorW + topGap + btnSize + topGap, (int)(12 * dpiScale));
-            btnTopAddDevice.Size = new Size(btnSize, barH);
-            btnTopAddDevice.Click += (s, e) => {
-                if (switcherFlyout != null && !switcherFlyout.IsDisposed && switcherFlyout.Visible) switcherFlyout.Close();
-                OpenAddDeviceWizard();
-            };
-            this.Controls.Add(btnTopAddDevice);
-
-            btnTopAbout = new ModernButton();
-            btnTopAbout.IsInfoButton = true;
-            btnTopAbout.Text = "ⓘ";
-            btnTopAbout.CornerRadius = (int)(8 * dpiScale);
-            btnTopAbout.NormalColor = Color.FromArgb(25, 27, 34);
-            btnTopAbout.HoverColor = Color.FromArgb(36, 40, 52);
-            btnTopAbout.PressedColor = Color.FromArgb(20, 22, 28);
-            btnTopAbout.BorderColor = Color.FromArgb(45, 50, 65);
-            btnTopAbout.ForeColor = Color.White;
-            btnTopAbout.Location = new Point(padX + selectorW + topGap + (btnSize + topGap) * 2, (int)(12 * dpiScale));
-            btnTopAbout.Size = new Size(btnSize, barH);
-            btnTopAbout.Click += (s, e) => {
-                if (switcherFlyout != null && !switcherFlyout.IsDisposed && switcherFlyout.Visible) switcherFlyout.Close();
-                OpenAboutForm();
-            };
-            this.Controls.Add(btnTopAbout);
+            int baseW = (int)(880 * dpiScale);
+            int baseH = (int)(580 * dpiScale);
+            int sideW = (int)((sidebarCollapsed ? 60 : 214) * dpiScale);
+            int padX = (int)(24 * dpiScale);
+            int workX = sideW + padX;
+            int cardW = baseW - sideW - (padX * 2);
 
             toolTipTop = new ToolTip();
-            toolTipTop.SetToolTip(btnTopPriority, "设备优先级管理 (拖拽排序)");
-            toolTipTop.SetToolTip(btnTopAddDevice, "外设接入与自定义配置向导 (主流品牌插上即可自动识别，无需手动添加)");
-            toolTipTop.SetToolTip(btnTopAbout, "关于 FerrisPulse & 赞赏支持");
 
-            // ================= CARD 1: BATTERY & DEVICE STATUS =================
-            int card1Y = (int)(12 * dpiScale) + barH + (int)(10 * dpiScale);
-            int card1H = (int)(176 * dpiScale);
+            // ================= OPENMOUSE LEFT SIDEBAR (.om-sidebar) =================
+            openMouseSidebar = new OpenMouseSidebar();
+            openMouseSidebar.DpiScale = dpiScale;
+            openMouseSidebar.Collapsed = sidebarCollapsed;
+            Version asmVer = typeof(MainForm).Assembly.GetName().Version;
+            openMouseSidebar.VersionText = (asmVer != null) ? string.Format("v{0}.{1}.{2}", asmVer.Major, asmVer.Minor, asmVer.Build) : "v2.0";
+            openMouseSidebar.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Regular, GraphicsUnit.Point);
+            openMouseSidebar.Location = new Point(0, 0);
+            openMouseSidebar.Size = new Size(sideW, baseH);
+            openMouseSidebar.NavSelected += (navIdx) => { SelectMainTab(navIdx); };
+            openMouseSidebar.DeviceSelected += (devId) => { SelectDevice(devId); };
+            openMouseSidebar.CollapseToggled += () => { ToggleSidebarCollapsed(); };
+            openMouseSidebar.ThemeCycleClicked += () => { SetUiTheme(UiTheme.GetNextTheme(UiTheme.CurrentTheme)); };
+            openMouseSidebar.PriorityClicked += () => { OpenPriorityManager(); };
+            openMouseSidebar.AddDeviceClicked += () => { OpenAddDeviceWizard(); };
+            openMouseSidebar.AboutClicked += () => { OpenAboutForm(); };
+            this.Controls.Add(openMouseSidebar);
 
-            cardBattery = new RoundedCard();
-            cardBattery.Location = new Point(padX, card1Y);
-            cardBattery.Size = new Size(cardW, card1H);
-            cardBattery.CornerRadius = (int)(10 * dpiScale);
-            cardBattery.CardColor = Color.FromArgb(25, 27, 34);
-            cardBattery.BorderColor = Color.FromArgb(42, 46, 58);
-            this.Controls.Add(cardBattery);
+            // Hidden legacy compatibility controls (kept instantiated for non-null safety)
+            pnlTopBar = new Panel();
+            pnlTopBar.Visible = false;
+            focusDeviceSelector = new FocusDeviceSelector();
+            focusDeviceSelector.Visible = false;
+            btnTopTheme = new ModernButton();
+            btnTopTheme.Visible = false;
+            btnTopPriority = new ModernButton();
+            btnTopPriority.Visible = false;
+            btnTopAddDevice = new ModernButton();
+            btnTopAddDevice.Visible = false;
+            btnTopAbout = new ModernButton();
+            btnTopAbout.Visible = false;
+            hyperTabBar = new HyperTabBar();
+            hyperTabBar.Visible = false;
 
-            int badgeW = (int)(108 * dpiScale);
-            int badgeH = (int)(26 * dpiScale);
-            int badgeX = cardW - badgeW - (int)(16 * dpiScale);
-            int badgeY = (int)(14 * dpiScale);
-
-            badgePrimary = new StatusPill();
-            badgePrimary.Location = new Point(badgeX, badgeY);
-            badgePrimary.Size = new Size(badgeW, badgeH);
-            badgePrimary.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Bold, GraphicsUnit.Point);
-            badgePrimary.SetStatus("● 任务栏常驻", Color.FromArgb(0, 230, 118));
-            badgePrimary.Visible = false;
-            cardBattery.Controls.Add(badgePrimary);
-
-            int nameX = (int)(20 * dpiScale);
-            int nameY = (int)(14 * dpiScale);
-            int nameMaxW = badgeX - nameX - (int)(10 * dpiScale);
+            // ================= RIGHT WORKSPACE HEADER (DEVICE BREADCRUMB + TITLE + QUICK ACTIONS) =================
+            lblBreadcrumb = new Label();
+            lblBreadcrumb.Text = "设备  ›  正在检测";
+            lblBreadcrumb.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            lblBreadcrumb.ForeColor = UiTheme.Faint;
+            lblBreadcrumb.BackColor = Color.Transparent;
+            lblBreadcrumb.Location = new Point(workX, (int)(16 * dpiScale));
+            lblBreadcrumb.AutoSize = true;
+            this.Controls.Add(lblBreadcrumb);
 
             lblDeviceName = new Label();
             lblDeviceName.Text = "正在检测设备...";
-            lblDeviceName.Font = new Font("Microsoft YaHei UI", 11.5F, FontStyle.Bold, GraphicsUnit.Point);
-            lblDeviceName.ForeColor = Color.White;
+            lblDeviceName.Font = new Font("Microsoft YaHei UI", 15.0F, FontStyle.Bold, GraphicsUnit.Point);
+            lblDeviceName.ForeColor = UiTheme.Text;
             lblDeviceName.BackColor = Color.Transparent;
-            lblDeviceName.Location = new Point(nameX, nameY);
+            lblDeviceName.Location = new Point(workX, (int)(34 * dpiScale));
             lblDeviceName.AutoSize = false;
-            lblDeviceName.Size = new Size(nameMaxW, (int)(24 * dpiScale));
+            lblDeviceName.Size = new Size(Math.Max(160, cardW - (int)(250 * dpiScale)), (int)(28 * dpiScale));
             lblDeviceName.AutoEllipsis = true;
             lblDeviceName.Cursor = Cursors.Hand;
             lblDeviceName.Click += (s, e) => OpenPersonalizeDialogForCurrentDevice();
             toolTipTop.SetToolTip(lblDeviceName, "点击即可个性化设置当前设备 (名称 / 主题色 / 托盘色)");
-            cardBattery.Controls.Add(lblDeviceName);
+            this.Controls.Add(lblDeviceName);
 
-            lblBatteryBig = new Label();
-            lblBatteryBig.Text = "--%";
-            lblBatteryBig.Font = new Font("Microsoft YaHei UI", 34F, FontStyle.Bold, GraphicsUnit.Point);
-            lblBatteryBig.ForeColor = Color.FromArgb(0, 230, 118);
-            lblBatteryBig.BackColor = Color.Transparent;
-            lblBatteryBig.Location = new Point((int)(18 * dpiScale), (int)(46 * dpiScale));
-            lblBatteryBig.AutoSize = true;
-            cardBattery.Controls.Add(lblBatteryBig);
-
-            // Status Pill: Power / Charging State (sole status badge in Card 1)
             pillStatus = new StatusPill();
-            pillStatus.Location = new Point((int)(150 * dpiScale), (int)(56 * dpiScale));
-            pillStatus.Size = new Size((int)(80 * dpiScale), (int)(32 * dpiScale));
-            pillStatus.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Bold, GraphicsUnit.Point);
-            pillStatus.SetStatus("● 正常运行", Color.FromArgb(0, 230, 118));
-            cardBattery.Controls.Add(pillStatus);
+            pillStatus.Location = new Point(workX, (int)(66 * dpiScale));
+            pillStatus.Size = new Size((int)(88 * dpiScale), (int)(24 * dpiScale));
+            pillStatus.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Bold, GraphicsUnit.Point);
+            pillStatus.SetStatus("● 正常运行", UiTheme.Ok);
+            this.Controls.Add(pillStatus);
 
-            barBattery = new ModernProgressBar();
-            barBattery.Location = new Point((int)(20 * dpiScale), (int)(118 * dpiScale));
-            barBattery.Size = new Size(cardW - (int)(40 * dpiScale), (int)(12 * dpiScale));
-            barBattery.Value = 0;
-            barBattery.TrackColor = Color.FromArgb(38, 42, 53);
-            barBattery.ProgressColor = Color.FromArgb(0, 230, 118);
-            cardBattery.Controls.Add(barBattery);
+            badgePrimary = new StatusPill();
+            badgePrimary.Location = new Point(workX + (int)(98 * dpiScale), (int)(66 * dpiScale));
+            badgePrimary.Size = new Size((int)(104 * dpiScale), (int)(24 * dpiScale));
+            badgePrimary.Font = new Font("Microsoft YaHei UI", 8.0F, FontStyle.Bold, GraphicsUnit.Point);
+            badgePrimary.SetStatus("● 任务栏常驻", UiTheme.Ok);
+            badgePrimary.Visible = false;
+            this.Controls.Add(badgePrimary);
+
+            // Page header for Games / Settings views
+            lblPageTitle = new Label();
+            lblPageTitle.Text = "游戏联动";
+            lblPageTitle.Font = new Font("Microsoft YaHei UI", 15.0F, FontStyle.Bold, GraphicsUnit.Point);
+            lblPageTitle.ForeColor = UiTheme.Text;
+            lblPageTitle.BackColor = Color.Transparent;
+            lblPageTitle.Location = new Point(workX, (int)(20 * dpiScale));
+            lblPageTitle.AutoSize = true;
+            lblPageTitle.Visible = false;
+            this.Controls.Add(lblPageTitle);
+
+            lblPageSub = new Label();
+            lblPageSub.Text = "";
+            lblPageSub.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            lblPageSub.ForeColor = UiTheme.Faint;
+            lblPageSub.BackColor = Color.Transparent;
+            lblPageSub.Location = new Point(workX, (int)(48 * dpiScale));
+            lblPageSub.AutoSize = true;
+            lblPageSub.Visible = false;
+            this.Controls.Add(lblPageSub);
+
+            // Top-right header action buttons (Personalize / Refresh / Hide to Tray)
+            int actBtnH = (int)(30 * dpiScale);
+            int actGap = (int)(8 * dpiScale);
+            int trayBtnW = (int)(58 * dpiScale);
+            int refBtnW = (int)(86 * dpiScale);
+            int persBtnW = (int)(76 * dpiScale);
+            int actY = (int)(30 * dpiScale);
+
+            btnPersonalize = new ModernButton();
+            btnPersonalize.Text = "外观配色";
+            btnPersonalize.Font = new Font("Microsoft YaHei UI", 8.4F, FontStyle.Regular, GraphicsUnit.Point);
+            btnPersonalize.NormalColor = UiTheme.Surface;
+            btnPersonalize.HoverColor = UiTheme.Surface2;
+            btnPersonalize.PressedColor = UiTheme.Surface3;
+            btnPersonalize.BorderColor = UiTheme.BorderStrong;
+            btnPersonalize.TextColor = UiTheme.Text;
+            btnPersonalize.CornerRadius = (int)(6 * dpiScale);
+            btnPersonalize.Size = new Size(persBtnW, actBtnH);
+            btnPersonalize.Location = new Point(workX + cardW - trayBtnW - refBtnW - persBtnW - actGap * 2, actY);
+            btnPersonalize.Click += (s, e) => OpenPersonalizeDialogForCurrentDevice();
+            toolTipTop.SetToolTip(btnPersonalize, "自定义当前设备的显示名称、主界面强调色与托盘颜色");
+            this.Controls.Add(btnPersonalize);
+
+            // Recessed OpenMouse Device Sub-Tab Well (.om-tabs: 概览 | 性能调节)
+            openMouseTabWell = new OpenMouseTabWell();
+            openMouseTabWell.DpiScale = dpiScale;
+            openMouseTabWell.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Regular, GraphicsUnit.Point);
+            openMouseTabWell.Location = new Point(workX, (int)(98 * dpiScale));
+            openMouseTabWell.Size = new Size((int)(224 * dpiScale), (int)(36 * dpiScale));
+            openMouseTabWell.TabChanged += (subIdx) => { SelectDeviceSubTab(subIdx); };
+            this.Controls.Add(openMouseTabWell);
+
+            // ================= TAB 0 (OVERVIEW) - OPENMOUSE CURRENT SETUP HERO =================
+            int contentY = (int)(146 * dpiScale);
+
+            openMouseSetupHero = new OpenMouseSetupHero();
+            openMouseSetupHero.DpiScale = dpiScale;
+            openMouseSetupHero.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Regular, GraphicsUnit.Point);
+            openMouseSetupHero.Location = new Point(workX, contentY);
+            openMouseSetupHero.Size = new Size(cardW, (int)(188 * dpiScale));
+            openMouseSetupHero.DpiStageChipClicked += (stageIdx) => { SwitchDpiStageByIndex(stageIdx); };
+            openMouseSetupHero.OpenPerformanceClicked += () => { SelectDeviceSubTab(1); };
+            this.Controls.Add(openMouseSetupHero);
+
+            // ================= TAB 0 (OVERVIEW) - BATTERY & TELEMETRY PANEL =================
+            int card1Y = contentY + (int)(202 * dpiScale);
+            int card1H = (int)(146 * dpiScale);
+
+            cardBattery = new RoundedCard();
+            cardBattery.Location = new Point(workX, card1Y);
+            cardBattery.Size = new Size(cardW, card1H);
+            cardBattery.CornerRadius = (int)(10 * dpiScale);
+            cardBattery.CardColor = UiTheme.Surface;
+            cardBattery.BorderColor = UiTheme.Border;
+            this.Controls.Add(cardBattery);
+
+            lblBatteryCardTitle = new Label();
+            lblBatteryCardTitle.Text = "电池与连接遥测";
+            lblBatteryCardTitle.Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold, GraphicsUnit.Point);
+            lblBatteryCardTitle.ForeColor = UiTheme.Text;
+            lblBatteryCardTitle.BackColor = Color.Transparent;
+            lblBatteryCardTitle.Location = new Point((int)(18 * dpiScale), (int)(13 * dpiScale));
+            lblBatteryCardTitle.AutoSize = true;
+            cardBattery.Controls.Add(lblBatteryCardTitle);
 
             lblUpdateTime = new Label();
             lblUpdateTime.Text = "最后同步: --:--:--";
-            lblUpdateTime.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
-            lblUpdateTime.ForeColor = Color.FromArgb(135, 142, 156);
+            lblUpdateTime.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            lblUpdateTime.ForeColor = UiTheme.Faint;
             lblUpdateTime.BackColor = Color.Transparent;
-            lblUpdateTime.Location = new Point((int)(20 * dpiScale), (int)(142 * dpiScale));
-            lblUpdateTime.AutoSize = true;
+            lblUpdateTime.TextAlign = ContentAlignment.MiddleRight;
+            lblUpdateTime.Location = new Point(cardW - (int)(260 * dpiScale), (int)(13 * dpiScale));
+            lblUpdateTime.Size = new Size((int)(242 * dpiScale), (int)(20 * dpiScale));
             cardBattery.Controls.Add(lblUpdateTime);
 
-            // ================= CARD 2: PERFORMANCE & TUNING =================
-            int card2Y = card1Y + card1H + (int)(12 * dpiScale);
-            int card2H;
-            if (!autoGameRateEnabled && !autoGameDpiEnabled)
-            {
-                card2H = (int)(148 * dpiScale);
-            }
-            else if (autoGameRateEnabled && autoGameDpiEnabled)
-            {
-                card2H = (int)(255 * dpiScale);
-            }
-            else
-            {
-                card2H = (int)(218 * dpiScale);
-            }
+            lblBatteryBig = new Label();
+            lblBatteryBig.Text = "--%";
+            lblBatteryBig.Font = new Font("Segoe UI", 28F, FontStyle.Bold, GraphicsUnit.Point);
+            lblBatteryBig.ForeColor = UiTheme.Ok;
+            lblBatteryBig.BackColor = Color.Transparent;
+            lblBatteryBig.Location = new Point((int)(16 * dpiScale), (int)(40 * dpiScale));
+            lblBatteryBig.AutoSize = true;
+            cardBattery.Controls.Add(lblBatteryBig);
+
+            barBattery = new ModernProgressBar();
+            barBattery.Location = new Point((int)(18 * dpiScale), (int)(98 * dpiScale));
+            barBattery.Size = new Size(cardW - (int)(36 * dpiScale), (int)(8 * dpiScale));
+            barBattery.Value = 0;
+            barBattery.TrackColor = UiTheme.Well;
+            barBattery.ProgressColor = UiTheme.Ok;
+            cardBattery.Controls.Add(barBattery);
+
+            lblBatteryCardHint = new Label();
+            lblBatteryCardHint.Text = "提示：点击左侧设备列表秒切外设；点击顶部设备名称或「外观配色」可自定义专属主题色";
+            lblBatteryCardHint.Font = new Font("Microsoft YaHei UI", 8.0F, FontStyle.Regular, GraphicsUnit.Point);
+            lblBatteryCardHint.ForeColor = UiTheme.Faint;
+            lblBatteryCardHint.BackColor = Color.Transparent;
+            lblBatteryCardHint.Location = new Point((int)(18 * dpiScale), (int)(116 * dpiScale));
+            lblBatteryCardHint.AutoSize = true;
+            cardBattery.Controls.Add(lblBatteryCardHint);
+
+            // ================= TAB 0 (PERFORMANCE) - HARDWARE TUNING CARD =================
+            int card2Y = contentY;
+            int card2H = (int)(128 * dpiScale);
 
             cardPerformance = new RoundedCard();
-            cardPerformance.Location = new Point(padX, card2Y);
+            cardPerformance.Location = new Point(workX, card2Y);
             cardPerformance.Size = new Size(cardW, card2H);
             cardPerformance.CornerRadius = (int)(10 * dpiScale);
-            cardPerformance.CardColor = Color.FromArgb(25, 27, 34);
-            cardPerformance.BorderColor = Color.FromArgb(42, 46, 58);
+            cardPerformance.CardColor = UiTheme.Surface;
+            cardPerformance.BorderColor = UiTheme.Border;
             this.Controls.Add(cardPerformance);
 
-            int cPad = (int)(14 * dpiScale);
+            int cPad = (int)(16 * dpiScale);
             int secW = cardW - (cPad * 2);
 
             lblPerfTitle = new Label();
-            lblPerfTitle.Text = "鼠标性能与档位调节";
-            lblPerfTitle.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
-            lblPerfTitle.ForeColor = Color.FromArgb(240, 245, 255);
+            lblPerfTitle.Text = "鼠标性能与传感器调节";
+            lblPerfTitle.Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold, GraphicsUnit.Point);
+            lblPerfTitle.ForeColor = UiTheme.Text;
             lblPerfTitle.BackColor = Color.Transparent;
-            lblPerfTitle.Location = new Point((int)(16 * dpiScale), (int)(12 * dpiScale));
+            lblPerfTitle.Location = new Point(cPad, (int)(12 * dpiScale));
             lblPerfTitle.AutoSize = true;
             cardPerformance.Controls.Add(lblPerfTitle);
 
             lblLiveRateBadge = new Label();
             lblLiveRateBadge.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
-            lblLiveRateBadge.ForeColor = Color.FromArgb(0, 230, 118);
+            lblLiveRateBadge.ForeColor = UiTheme.Muted;
             lblLiveRateBadge.BackColor = Color.Transparent;
             lblLiveRateBadge.TextAlign = ContentAlignment.MiddleRight;
-            lblLiveRateBadge.Location = new Point(cardW - cPad - (int)(270 * dpiScale), (int)(12 * dpiScale));
-            lblLiveRateBadge.Size = new Size((int)(270 * dpiScale), (int)(22 * dpiScale));
+            lblLiveRateBadge.Location = new Point(cardW - cPad - (int)(320 * dpiScale), (int)(11 * dpiScale));
+            lblLiveRateBadge.Size = new Size((int)(320 * dpiScale), (int)(22 * dpiScale));
             lblLiveRateBadge.Visible = false;
             cardPerformance.Controls.Add(lblLiveRateBadge);
 
             // Row 1: DPI 档位
-            int r1Y = (int)(38 * dpiScale);
+            int r1Y = (int)(48 * dpiScale);
             int lblW = MeasurePerfLabelColumnW();
             int segH = (int)(28 * dpiScale);
 
             lblDpiTitle = new Label();
             lblDpiTitle.Text = "DPI 档位";
             lblDpiTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            lblDpiTitle.ForeColor = Color.FromArgb(160, 168, 185);
+            lblDpiTitle.ForeColor = UiTheme.Muted;
             lblDpiTitle.BackColor = Color.Transparent;
             lblDpiTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblDpiTitle.Location = new Point(cPad, r1Y);
@@ -281,11 +321,11 @@ namespace RazerBatteryTray
 
             btnDpiManage = new ModernButton();
             btnDpiManage.IsGearButton = true;
-            btnDpiManage.NormalColor = Color.FromArgb(28, 33, 45);
-            btnDpiManage.HoverColor = Color.FromArgb(40, 48, 65);
-            btnDpiManage.PressedColor = Color.FromArgb(20, 24, 33);
-            btnDpiManage.BorderColor = Color.FromArgb(65, 75, 95);
-            btnDpiManage.ForeColor = Color.FromArgb(210, 220, 235);
+            btnDpiManage.NormalColor = UiTheme.Surface2;
+            btnDpiManage.HoverColor = UiTheme.Surface3;
+            btnDpiManage.PressedColor = UiTheme.Border;
+            btnDpiManage.BorderColor = UiTheme.Border;
+            btnDpiManage.ForeColor = UiTheme.Muted;
             btnDpiManage.CornerRadius = (int)(6 * dpiScale);
             btnDpiManage.Cursor = Cursors.Hand;
             btnDpiManage.Visible = false;
@@ -296,12 +336,12 @@ namespace RazerBatteryTray
             RelayoutDpiButtons();
 
             // Row 2: 回报率
-            int r2Y = (int)(75 * dpiScale);
+            int r2Y = (int)(88 * dpiScale);
 
             lblRateTitle = new Label();
             lblRateTitle.Text = "常规回报率";
             lblRateTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            lblRateTitle.ForeColor = Color.FromArgb(160, 168, 185);
+            lblRateTitle.ForeColor = UiTheme.Muted;
             lblRateTitle.BackColor = Color.Transparent;
             lblRateTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblRateTitle.Location = new Point(cPad, r2Y);
@@ -326,11 +366,11 @@ namespace RazerBatteryTray
 
             btnRateManage = new ModernButton();
             btnRateManage.IsGearButton = true;
-            btnRateManage.NormalColor = Color.FromArgb(28, 33, 45);
-            btnRateManage.HoverColor = Color.FromArgb(40, 48, 65);
-            btnRateManage.PressedColor = Color.FromArgb(20, 24, 33);
-            btnRateManage.BorderColor = Color.FromArgb(65, 75, 95);
-            btnRateManage.ForeColor = Color.FromArgb(210, 220, 235);
+            btnRateManage.NormalColor = UiTheme.Surface2;
+            btnRateManage.HoverColor = UiTheme.Surface3;
+            btnRateManage.PressedColor = UiTheme.Border;
+            btnRateManage.BorderColor = UiTheme.Border;
+            btnRateManage.ForeColor = UiTheme.Muted;
             btnRateManage.CornerRadius = (int)(6 * dpiScale);
             btnRateManage.Cursor = Cursors.Hand;
             btnRateManage.Visible = false;
@@ -340,51 +380,216 @@ namespace RazerBatteryTray
 
             RelayoutRateButtons();
 
-            // Row 3: 全屏游戏自动优化 (总开关 + 游戏管理按钮)
-            int gameSwY = (int)(112 * dpiScale);
+            // Row 2b (按能力显隐): 竞技模式手切 (≥20000FPS 静态帧率扫描，兼容 2K/4K/8K)
+            lblCompModeTitle = new Label();
+            lblCompModeTitle.Text = "竞技模式";
+            lblCompModeTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            lblCompModeTitle.ForeColor = UiTheme.Muted;
+            lblCompModeTitle.BackColor = Color.Transparent;
+            lblCompModeTitle.TextAlign = ContentAlignment.MiddleLeft;
+            lblCompModeTitle.Visible = false;
+            cardPerformance.Controls.Add(lblCompModeTitle);
+
+            btnCompModeOff = new ModernSegmentButton();
+            btnCompModeOff.Text = "标准模式";
+            btnCompModeOff.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnCompModeOff.Visible = false;
+            btnCompModeOff.Click += (s, e) => { SetCompetitiveModeFromUI(false); };
+            cardPerformance.Controls.Add(btnCompModeOff);
+
+            btnCompModeOn = new ModernSegmentButton();
+            btnCompModeOn.Text = "⚡ 竞技开启 (≥20K)";
+            btnCompModeOn.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnCompModeOn.Visible = false;
+            btnCompModeOn.Click += (s, e) => { SetCompetitiveModeFromUI(true); };
+            cardPerformance.Controls.Add(btnCompModeOn);
+
+            // Row 2c (按能力显隐): 静默高度 LOD 手动切换 (0.7mm / 1mm / 2mm)
+            lblLodTitle = new Label();
+            lblLodTitle.Text = "静默高度";
+            lblLodTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
+            lblLodTitle.ForeColor = UiTheme.Muted;
+            lblLodTitle.BackColor = Color.Transparent;
+            lblLodTitle.TextAlign = ContentAlignment.MiddleLeft;
+            lblLodTitle.Visible = false;
+            cardPerformance.Controls.Add(lblLodTitle);
+
+            btnLodOptions = new ModernSegmentButton[4];
+            for (int i = 0; i < btnLodOptions.Length; i++)
+            {
+                int lodIdx = i;
+                var btn = new ModernSegmentButton();
+                btn.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+                btn.Visible = false;
+                btn.Click += (s, e) => {
+                    if (lodOptionValues != null && lodIdx < lodOptionValues.Length)
+                    {
+                        SetLodFromUI(lodOptionValues[lodIdx]);
+                    }
+                };
+                cardPerformance.Controls.Add(btn);
+                btnLodOptions[i] = btn;
+            }
+
+            // Row 2d (按能力显隐): Hyper Mode 独立开关行（主标题 + 浅灰副标题 + 右侧圆角药丸 Toggle）
+            lblHyperModeTitle = new Label();
+            lblHyperModeTitle.Text = "Hyper Mode";
+            lblHyperModeTitle.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Bold, GraphicsUnit.Point);
+            lblHyperModeTitle.ForeColor = UiTheme.Text;
+            lblHyperModeTitle.BackColor = Color.Transparent;
+            lblHyperModeTitle.TextAlign = ContentAlignment.MiddleLeft;
+            lblHyperModeTitle.Visible = false;
+            cardPerformance.Controls.Add(lblHyperModeTitle);
+
+            lblHyperModeSub = new Label();
+            lblHyperModeSub.Text = "传感器高性能扫描模式，降低追踪延迟";
+            lblHyperModeSub.Font = new Font("Microsoft YaHei UI", 7.8F, FontStyle.Regular, GraphicsUnit.Point);
+            lblHyperModeSub.ForeColor = UiTheme.Faint;
+            lblHyperModeSub.BackColor = Color.Transparent;
+            lblHyperModeSub.TextAlign = ContentAlignment.MiddleLeft;
+            lblHyperModeSub.Visible = false;
+            cardPerformance.Controls.Add(lblHyperModeSub);
+
+            chkHyperMode = new ModernCheckBox();
+            chkHyperMode.Text = "";
+            chkHyperMode.UsePillSwitch = true;
+            chkHyperMode.PillOnRight = true;
+            chkHyperMode.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            chkHyperMode.ForeColor = UiTheme.Text;
+            chkHyperMode.Visible = false;
+            chkHyperMode.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetHyperModeFromUI(chkHyperMode.Checked);
+            };
+            cardPerformance.Controls.Add(chkHyperMode);
+
+            // Row 2e (按能力显隐): Speed Click 双独立开关行（主标题 + 浅灰副标题 + 右侧左键/右键独立药丸 Toggle）
+            lblSpeedClickTitle = new Label();
+            lblSpeedClickTitle.Text = "Speed Click";
+            lblSpeedClickTitle.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Bold, GraphicsUnit.Point);
+            lblSpeedClickTitle.ForeColor = UiTheme.Text;
+            lblSpeedClickTitle.BackColor = Color.Transparent;
+            lblSpeedClickTitle.TextAlign = ContentAlignment.MiddleLeft;
+            lblSpeedClickTitle.Visible = false;
+            cardPerformance.Controls.Add(lblSpeedClickTitle);
+
+            lblSpeedClickSub = new Label();
+            lblSpeedClickSub.Text = "按键离点瞬时触发，降低点击延迟";
+            lblSpeedClickSub.Font = new Font("Microsoft YaHei UI", 7.8F, FontStyle.Regular, GraphicsUnit.Point);
+            lblSpeedClickSub.ForeColor = UiTheme.Faint;
+            lblSpeedClickSub.BackColor = Color.Transparent;
+            lblSpeedClickSub.TextAlign = ContentAlignment.MiddleLeft;
+            lblSpeedClickSub.Visible = false;
+            cardPerformance.Controls.Add(lblSpeedClickSub);
+
+            chkSpeedClickSlot1 = new ModernCheckBox();
+            chkSpeedClickSlot1.Text = "左键 / Slot 1";
+            chkSpeedClickSlot1.UsePillSwitch = true;
+            chkSpeedClickSlot1.PillOnRight = true;
+            chkSpeedClickSlot1.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            chkSpeedClickSlot1.ForeColor = UiTheme.Muted;
+            chkSpeedClickSlot1.Visible = false;
+            chkSpeedClickSlot1.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetSpeedClickFromUI(chkSpeedClickSlot1.Checked, chkSpeedClickSlot2 != null && chkSpeedClickSlot2.Checked);
+            };
+            cardPerformance.Controls.Add(chkSpeedClickSlot1);
+
+            chkSpeedClickSlot2 = new ModernCheckBox();
+            chkSpeedClickSlot2.Text = "右键 / Slot 2";
+            chkSpeedClickSlot2.UsePillSwitch = true;
+            chkSpeedClickSlot2.PillOnRight = true;
+            chkSpeedClickSlot2.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            chkSpeedClickSlot2.ForeColor = UiTheme.Muted;
+            chkSpeedClickSlot2.Visible = false;
+            chkSpeedClickSlot2.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetSpeedClickFromUI(chkSpeedClickSlot1 != null && chkSpeedClickSlot1.Checked, chkSpeedClickSlot2.Checked);
+            };
+            cardPerformance.Controls.Add(chkSpeedClickSlot2);
+
+            // ================= TAB 1 - CARD: AUTO GAME OPTIMIZATION =================
+            int pageCardY = (int)(82 * dpiScale);
+            cardGameOpt = new RoundedCard();
+            cardGameOpt.Location = new Point(workX, pageCardY);
+            cardGameOpt.Size = new Size(cardW, (int)(260 * dpiScale));
+            cardGameOpt.CornerRadius = (int)(10 * dpiScale);
+            cardGameOpt.CardColor = UiTheme.Surface;
+            cardGameOpt.BorderColor = UiTheme.Border;
+            cardGameOpt.Visible = false;
+            this.Controls.Add(cardGameOpt);
+
+            lblGameOptTitle = new Label();
+            lblGameOptTitle.Text = "全屏游戏自动优化";
+            lblGameOptTitle.Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold, GraphicsUnit.Point);
+            lblGameOptTitle.ForeColor = UiTheme.Text;
+            lblGameOptTitle.BackColor = Color.Transparent;
+            lblGameOptTitle.Location = new Point(cPad, (int)(12 * dpiScale));
+            lblGameOptTitle.AutoSize = true;
+            cardGameOpt.Controls.Add(lblGameOptTitle);
+
+            lblGameOptSub = new Label();
+            lblGameOptSub.Text = "进入游戏自动应用以下配置，退出后恢复默认";
+            lblGameOptSub.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            lblGameOptSub.ForeColor = UiTheme.Muted;
+            lblGameOptSub.BackColor = Color.Transparent;
+            lblGameOptSub.Location = new Point(cPad, (int)(33 * dpiScale));
+            lblGameOptSub.AutoSize = true;
+            cardGameOpt.Controls.Add(lblGameOptSub);
+
+            lblGameOptEmpty = new Label();
+            lblGameOptEmpty.Text = "当前选中设备不支持游戏联动\n切换至支持的鼠标即可配置全屏游戏自动切换";
+            lblGameOptEmpty.Font = new Font("Microsoft YaHei UI", 9.0F, FontStyle.Regular, GraphicsUnit.Point);
+            lblGameOptEmpty.ForeColor = UiTheme.Muted;
+            lblGameOptEmpty.BackColor = Color.Transparent;
+            lblGameOptEmpty.TextAlign = ContentAlignment.MiddleCenter;
+            lblGameOptEmpty.Location = new Point(cPad, (int)(68 * dpiScale));
+            lblGameOptEmpty.Size = new Size(secW, (int)(70 * dpiScale));
+            lblGameOptEmpty.Visible = false;
+            cardGameOpt.Controls.Add(lblGameOptEmpty);
+
+            // Row 1 inside cardGameOpt: 总开关 + 游戏管理按钮
+            int gameSwY = (int)(64 * dpiScale);
             int gap = (int)(6 * dpiScale);
-            int chkOptW = (int)(160 * dpiScale);
+            int chkOptW = (int)(178 * dpiScale);
             int btnMgrW = secW - chkOptW - gap;
 
             chkAutoGameOpt = new ModernCheckBox();
             chkAutoGameOpt.Text = "全屏游戏自动优化";
-            chkAutoGameOpt.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
-            chkAutoGameOpt.ForeColor = Color.FromArgb(210, 220, 240);
+            chkAutoGameOpt.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameOpt.ForeColor = UiTheme.Text;
             chkAutoGameOpt.Location = new Point(cPad, gameSwY);
-            chkAutoGameOpt.Size = new Size(chkOptW, (int)(26 * dpiScale));
+            chkAutoGameOpt.Size = new Size(chkOptW, (int)(28 * dpiScale));
             chkAutoGameOpt.CheckedChanged += (s, e) => {
                 if (!isUpdatingUI) SetAutoGameOptEnabled(chkAutoGameOpt.Checked);
             };
-            cardPerformance.Controls.Add(chkAutoGameOpt);
+            cardGameOpt.Controls.Add(chkAutoGameOpt);
 
             btnManageGames = new ModernButton();
             UpdateManageGamesButtonText();
-            btnManageGames.Font = new Font("Microsoft YaHei UI", 8.2F);
-            btnManageGames.NormalColor = Color.FromArgb(28, 32, 44);
-            btnManageGames.HoverColor = Color.FromArgb(42, 48, 64);
-            btnManageGames.PressedColor = Color.FromArgb(20, 24, 34);
-            btnManageGames.BorderColor = Color.FromArgb(50, 58, 76);
-            btnManageGames.TextColor = Color.FromArgb(0, 230, 118);
-            btnManageGames.CornerRadius = (int)(5 * dpiScale);
+            btnManageGames.Font = new Font("Microsoft YaHei UI", 8.4F, FontStyle.Regular, GraphicsUnit.Point);
+            btnManageGames.NormalColor = UiTheme.Surface2;
+            btnManageGames.HoverColor = UiTheme.Surface3;
+            btnManageGames.PressedColor = UiTheme.Border;
+            btnManageGames.BorderColor = UiTheme.BorderStrong;
+            btnManageGames.TextColor = UiTheme.Text;
+            btnManageGames.CornerRadius = (int)(6 * dpiScale);
             btnManageGames.Cursor = Cursors.Hand;
             int btnMgrX = cPad + chkOptW + gap;
             btnManageGames.Location = new Point(btnMgrX, gameSwY);
-            btnManageGames.Size = new Size(btnMgrW, (int)(26 * dpiScale));
+            btnManageGames.Size = new Size(btnMgrW, (int)(28 * dpiScale));
             btnManageGames.Click += (s, e) => OpenGameProcessManager();
-            cardPerformance.Controls.Add(btnManageGames);
+            cardGameOpt.Controls.Add(btnManageGames);
 
-            // Row 4: 电竞 DPI 档位选择 (独立开关 + 5 档选择)
+            // Row 2 inside cardGameOpt: DPI 档位选择
             chkAutoGameDpi = new ModernCheckBox();
-            chkAutoGameDpi.Text = "电竞 DPI";
-            chkAutoGameDpi.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
-            chkAutoGameDpi.ForeColor = Color.FromArgb(210, 220, 240);
-            chkAutoGameDpi.Location = new Point(cPad, (int)(147 * dpiScale));
+            chkAutoGameDpi.Text = "DPI";
+            chkAutoGameDpi.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameDpi.ForeColor = UiTheme.Text;
+            chkAutoGameDpi.Location = new Point(cPad, (int)(106 * dpiScale));
             chkAutoGameDpi.Size = new Size(lblW, (int)(28 * dpiScale));
             chkAutoGameDpi.Visible = false;
             chkAutoGameDpi.CheckedChanged += (s, e) => {
                 if (!isUpdatingUI) SetAutoGameDpiEnabled(chkAutoGameDpi.Checked);
             };
-            cardPerformance.Controls.Add(chkAutoGameDpi);
+            cardGameOpt.Controls.Add(chkAutoGameDpi);
 
             lblGameDpiTitle = new Label();
             lblGameDpiTitle.Visible = false;
@@ -400,22 +605,22 @@ namespace RazerBatteryTray
                 btn.Click += (s, e) => {
                     SetGameDpiStageFromUI(stageNum);
                 };
-                cardPerformance.Controls.Add(btn);
+                cardGameOpt.Controls.Add(btn);
                 btnGameDpiStages[i] = btn;
             }
 
-            // Row 5: 电竞回报率选择 (独立开关 + 回报率档位)
+            // Row 3 inside cardGameOpt: 回报率选择
             chkAutoGameRate = new ModernCheckBox();
-            chkAutoGameRate.Text = "电竞回报率";
-            chkAutoGameRate.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
-            chkAutoGameRate.ForeColor = Color.FromArgb(210, 220, 240);
-            chkAutoGameRate.Location = new Point(cPad, (int)(184 * dpiScale));
+            chkAutoGameRate.Text = "回报率";
+            chkAutoGameRate.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameRate.ForeColor = UiTheme.Text;
+            chkAutoGameRate.Location = new Point(cPad, (int)(148 * dpiScale));
             chkAutoGameRate.Size = new Size(lblW, (int)(28 * dpiScale));
             chkAutoGameRate.Visible = false;
             chkAutoGameRate.CheckedChanged += (s, e) => {
                 if (!isUpdatingUI) SetAutoGameRateEnabled(chkAutoGameRate.Checked);
             };
-            cardPerformance.Controls.Add(chkAutoGameRate);
+            cardGameOpt.Controls.Add(chkAutoGameRate);
 
             lblGameRateTitle = new Label();
             lblGameRateTitle.Visible = false;
@@ -433,35 +638,135 @@ namespace RazerBatteryTray
                         SetGamePollingRateFromUI(pollingRateValues[index]);
                     }
                 };
-                cardPerformance.Controls.Add(btn);
+                cardGameOpt.Controls.Add(btn);
                 btnGameRates[i] = btn;
             }
 
-            // Row 5.5: 设备扩展特性游戏联动开关（由驱动 CustomAction.SyncWithGameOptimization 声明触发，如 ATK绝鲨竞技固件）
-            chkAutoGameCustomAction = new ModernCheckBox();
-            chkAutoGameCustomAction.Text = "进游戏同步开启 ATK绝鲨竞技固件";
-            chkAutoGameCustomAction.Font = new Font("Microsoft YaHei UI", 8.4F, FontStyle.Regular, GraphicsUnit.Point);
-            chkAutoGameCustomAction.ForeColor = Color.FromArgb(0, 230, 118);
-            chkAutoGameCustomAction.Location = new Point(cPad, (int)(219 * dpiScale));
-            chkAutoGameCustomAction.Size = new Size(secW, (int)(24 * dpiScale));
-            chkAutoGameCustomAction.Visible = false;
-            chkAutoGameCustomAction.CheckedChanged += (s, e) => {
-                if (!isUpdatingUI) SetAutoGameCustomActionEnabled(chkAutoGameCustomAction.Checked);
+            // Row 4 inside cardGameOpt (按能力显隐): 竞技模式 (≥20K FPS) 联动开关
+            chkAutoGameCompMode = new ModernCheckBox();
+            chkAutoGameCompMode.Text = "竞技模式";
+            chkAutoGameCompMode.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameCompMode.ForeColor = UiTheme.Text;
+            chkAutoGameCompMode.Visible = false;
+            chkAutoGameCompMode.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetAutoGameCompModeEnabled(chkAutoGameCompMode.Checked);
             };
-            cardPerformance.Controls.Add(chkAutoGameCustomAction);
+            cardGameOpt.Controls.Add(chkAutoGameCompMode);
 
-            // Row 6: 提醒方式设置
-            int gameNotifY = (int)(221 * dpiScale);
+            btnGameCompOff = new ModernSegmentButton();
+            btnGameCompOff.Text = "关闭";
+            btnGameCompOff.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnGameCompOff.Visible = false;
+            btnGameCompOff.Click += (s, e) => { SetGameCompetitiveModeFromUI(false); };
+            cardGameOpt.Controls.Add(btnGameCompOff);
+
+            btnGameCompOn = new ModernSegmentButton();
+            btnGameCompOn.Text = "开启 (≥20K)";
+            btnGameCompOn.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnGameCompOn.Visible = false;
+            btnGameCompOn.Click += (s, e) => { SetGameCompetitiveModeFromUI(true); };
+            cardGameOpt.Controls.Add(btnGameCompOn);
+
+            // Row 5 inside cardGameOpt (按能力显隐): Hyper Mode 联动开关
+            chkAutoGameHyperMode = new ModernCheckBox();
+            chkAutoGameHyperMode.Text = "Hyper Mode";
+            chkAutoGameHyperMode.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameHyperMode.ForeColor = UiTheme.Text;
+            chkAutoGameHyperMode.Visible = false;
+            chkAutoGameHyperMode.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetAutoGameHyperModeEnabled(chkAutoGameHyperMode.Checked);
+            };
+            cardGameOpt.Controls.Add(chkAutoGameHyperMode);
+
+            btnGameHyperOff = new ModernSegmentButton();
+            btnGameHyperOff.Text = "关闭";
+            btnGameHyperOff.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnGameHyperOff.Visible = false;
+            btnGameHyperOff.Click += (s, e) => { SetGameHyperModeFromUI(false); };
+            cardGameOpt.Controls.Add(btnGameHyperOff);
+
+            btnGameHyperOn = new ModernSegmentButton();
+            btnGameHyperOn.Text = "开启";
+            btnGameHyperOn.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnGameHyperOn.Visible = false;
+            btnGameHyperOn.Click += (s, e) => { SetGameHyperModeFromUI(true); };
+            cardGameOpt.Controls.Add(btnGameHyperOn);
+
+            // Row 5 inside cardGameOpt (按能力显隐): Speed Click 联动开关（左键 / 右键独立目标开关）
+            chkAutoGameSpeedClick = new ModernCheckBox();
+            chkAutoGameSpeedClick.Text = "Speed Click";
+            chkAutoGameSpeedClick.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameSpeedClick.ForeColor = UiTheme.Text;
+            chkAutoGameSpeedClick.Visible = false;
+            chkAutoGameSpeedClick.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetAutoGameSpeedClickEnabled(chkAutoGameSpeedClick.Checked);
+            };
+            cardGameOpt.Controls.Add(chkAutoGameSpeedClick);
+
+            chkGameSpeedClickSlot1 = new ModernCheckBox();
+            chkGameSpeedClickSlot1.Text = "左键 / Slot 1";
+            chkGameSpeedClickSlot1.UsePillSwitch = true;
+            chkGameSpeedClickSlot1.PillOnRight = true;
+            chkGameSpeedClickSlot1.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            chkGameSpeedClickSlot1.ForeColor = UiTheme.Muted;
+            chkGameSpeedClickSlot1.Visible = false;
+            chkGameSpeedClickSlot1.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetGameSpeedClickFromUI(chkGameSpeedClickSlot1.Checked, chkGameSpeedClickSlot2 != null && chkGameSpeedClickSlot2.Checked);
+            };
+            cardGameOpt.Controls.Add(chkGameSpeedClickSlot1);
+
+            chkGameSpeedClickSlot2 = new ModernCheckBox();
+            chkGameSpeedClickSlot2.Text = "右键 / Slot 2";
+            chkGameSpeedClickSlot2.UsePillSwitch = true;
+            chkGameSpeedClickSlot2.PillOnRight = true;
+            chkGameSpeedClickSlot2.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            chkGameSpeedClickSlot2.ForeColor = UiTheme.Muted;
+            chkGameSpeedClickSlot2.Visible = false;
+            chkGameSpeedClickSlot2.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetGameSpeedClickFromUI(chkGameSpeedClickSlot1 != null && chkGameSpeedClickSlot1.Checked, chkGameSpeedClickSlot2.Checked);
+            };
+            cardGameOpt.Controls.Add(chkGameSpeedClickSlot2);
+
+            // Row 6 inside cardGameOpt (按能力显隐): LOD 联动开关
+            chkAutoGameLod = new ModernCheckBox();
+            chkAutoGameLod.Text = "LOD";
+            chkAutoGameLod.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoGameLod.ForeColor = UiTheme.Text;
+            chkAutoGameLod.Visible = false;
+            chkAutoGameLod.CheckedChanged += (s, e) => {
+                if (!isUpdatingUI) SetAutoGameLodEnabled(chkAutoGameLod.Checked);
+            };
+            cardGameOpt.Controls.Add(chkAutoGameLod);
+
+            btnGameLodOptions = new ModernSegmentButton[4];
+            for (int i = 0; i < btnGameLodOptions.Length; i++)
+            {
+                int lodIdx = i;
+                var btn = new ModernSegmentButton();
+                btn.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+                btn.Visible = false;
+                btn.Click += (s, e) => {
+                    if (lodOptionValues != null && lodIdx < lodOptionValues.Length)
+                    {
+                        SetGameLodFromUI(lodOptionValues[lodIdx]);
+                    }
+                };
+                cardGameOpt.Controls.Add(btn);
+                btnGameLodOptions[i] = btn;
+            }
+
+            // Row 6 inside cardGameOpt: 提醒方式设置
+            int gameNotifY = (int)(190 * dpiScale);
             lblNotifyModeTitle = new Label();
-            lblNotifyModeTitle.Text = "切换提醒:";
-            lblNotifyModeTitle.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
-            lblNotifyModeTitle.ForeColor = Color.FromArgb(140, 150, 170);
+            lblNotifyModeTitle.Text = "切换提醒";
+            lblNotifyModeTitle.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
+            lblNotifyModeTitle.ForeColor = UiTheme.Muted;
             lblNotifyModeTitle.BackColor = Color.Transparent;
             lblNotifyModeTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblNotifyModeTitle.Location = new Point(cPad, gameNotifY);
-            lblNotifyModeTitle.Size = new Size(lblW, (int)(22 * dpiScale));
+            lblNotifyModeTitle.Size = new Size(lblW, (int)(24 * dpiScale));
             lblNotifyModeTitle.Visible = false;
-            cardPerformance.Controls.Add(lblNotifyModeTitle);
+            cardGameOpt.Controls.Add(lblNotifyModeTitle);
 
             int notifStartX = cPad + lblW;
             int notifW = (secW - lblW) / 3;
@@ -469,38 +774,38 @@ namespace RazerBatteryTray
             chkNotifyOsd = new ModernCheckBox();
             chkNotifyOsd.Text = "OSD菜单";
             chkNotifyOsd.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
-            chkNotifyOsd.ForeColor = Color.FromArgb(170, 180, 200);
+            chkNotifyOsd.ForeColor = UiTheme.Text;
             chkNotifyOsd.Location = new Point(notifStartX, gameNotifY);
-            chkNotifyOsd.Size = new Size(notifW, (int)(22 * dpiScale));
+            chkNotifyOsd.Size = new Size(notifW, (int)(24 * dpiScale));
             chkNotifyOsd.Visible = false;
             chkNotifyOsd.CheckedChanged += (s, e) => {
                 if (!isUpdatingUI) { gameRateNotifyOsd = chkNotifyOsd.Checked; SaveConfig(); }
             };
-            cardPerformance.Controls.Add(chkNotifyOsd);
+            cardGameOpt.Controls.Add(chkNotifyOsd);
 
             chkNotifyToast = new ModernCheckBox();
             chkNotifyToast.Text = "系统通知";
             chkNotifyToast.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
-            chkNotifyToast.ForeColor = Color.FromArgb(170, 180, 200);
+            chkNotifyToast.ForeColor = UiTheme.Text;
             chkNotifyToast.Location = new Point(notifStartX + notifW, gameNotifY);
-            chkNotifyToast.Size = new Size(notifW, (int)(22 * dpiScale));
+            chkNotifyToast.Size = new Size(notifW, (int)(24 * dpiScale));
             chkNotifyToast.Visible = false;
             chkNotifyToast.CheckedChanged += (s, e) => {
                 if (!isUpdatingUI) { gameRateNotifyToast = chkNotifyToast.Checked; SaveConfig(); }
             };
-            cardPerformance.Controls.Add(chkNotifyToast);
+            cardGameOpt.Controls.Add(chkNotifyToast);
 
             chkNotifySound = new ModernCheckBox();
             chkNotifySound.Text = "柔和提示音";
             chkNotifySound.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
-            chkNotifySound.ForeColor = Color.FromArgb(170, 180, 200);
+            chkNotifySound.ForeColor = UiTheme.Text;
             chkNotifySound.Location = new Point(notifStartX + notifW * 2, gameNotifY);
-            chkNotifySound.Size = new Size(notifW, (int)(22 * dpiScale));
+            chkNotifySound.Size = new Size(notifW, (int)(24 * dpiScale));
             chkNotifySound.Visible = false;
             chkNotifySound.CheckedChanged += (s, e) => {
                 if (!isUpdatingUI) { gameRateNotifySound = chkNotifySound.Checked; SaveConfig(); }
             };
-            cardPerformance.Controls.Add(chkNotifySound);
+            cardGameOpt.Controls.Add(chkNotifySound);
             RelayoutPerformanceControls();
 
             // Rapoo Status Tile (Displayed when Rapoo device is selected - full width, DPI only)
@@ -899,49 +1204,97 @@ namespace RazerBatteryTray
             lblNuphyBrightVal.Visible = false;
             cardPerformance.Controls.Add(lblNuphyBrightVal);
 
-            // ================= CARD 3: CONFIGURATION & PREFERENCES =================
-            int card3Y = card2Y + card2H + (int)(12 * dpiScale);
-            int card3H = (int)(230 * dpiScale);
+            // ================= TAB 2 - CARD A: OPENMOUSE VISUAL THEME PICKER (MONO / OLED / LIGHT) =================
+            int themeCardY = (int)(82 * dpiScale);
+            int themeCardH = (int)(152 * dpiScale);
+
+            cardThemeSettings = new RoundedCard();
+            cardThemeSettings.Location = new Point(workX, themeCardY);
+            cardThemeSettings.Size = new Size(cardW, themeCardH);
+            cardThemeSettings.CornerRadius = (int)(10 * dpiScale);
+            cardThemeSettings.CardColor = UiTheme.Surface;
+            cardThemeSettings.BorderColor = UiTheme.Border;
+            cardThemeSettings.Visible = false;
+            this.Controls.Add(cardThemeSettings);
+
+            lblThemeCardTitle = new Label();
+            lblThemeCardTitle.Text = "外观主题";
+            lblThemeCardTitle.Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold, GraphicsUnit.Point);
+            lblThemeCardTitle.ForeColor = UiTheme.Text;
+            lblThemeCardTitle.BackColor = Color.Transparent;
+            lblThemeCardTitle.Location = new Point(cPad, (int)(12 * dpiScale));
+            lblThemeCardTitle.AutoSize = true;
+            cardThemeSettings.Controls.Add(lblThemeCardTitle);
+
+            lblThemeCardSub = new Label();
+            lblThemeCardSub.Text = "Mono / OLED / Light · 单设备自定义颜色仍可自动同步";
+            lblThemeCardSub.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
+            lblThemeCardSub.ForeColor = UiTheme.Faint;
+            lblThemeCardSub.BackColor = Color.Transparent;
+            lblThemeCardSub.TextAlign = ContentAlignment.MiddleRight;
+            lblThemeCardSub.Location = new Point(cardW - cPad - (int)(320 * dpiScale), (int)(12 * dpiScale));
+            lblThemeCardSub.Size = new Size((int)(320 * dpiScale), (int)(20 * dpiScale));
+            cardThemeSettings.Controls.Add(lblThemeCardSub);
+
+            openMouseThemePicker = new OpenMouseThemePicker();
+            openMouseThemePicker.DpiScale = dpiScale;
+            openMouseThemePicker.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            openMouseThemePicker.Location = new Point(cPad, (int)(42 * dpiScale));
+            openMouseThemePicker.Size = new Size(secW, (int)(98 * dpiScale));
+            openMouseThemePicker.ThemeSelected += (kind) => SetUiTheme(kind);
+            cardThemeSettings.Controls.Add(openMouseThemePicker);
+
+            // Hidden legacy theme toggle controls (synced silently for backwards compatibility)
+            lblThemeTitle = new Label(); lblThemeTitle.Visible = false;
+            btnThemeDark = new ModernSegmentButton(); btnThemeDark.Visible = false; btnThemeDark.Selected = !UiTheme.IsLightMode;
+            btnThemeLight = new ModernSegmentButton(); btnThemeLight.Visible = false; btnThemeLight.Selected = UiTheme.IsLightMode;
+
+            // ================= TAB 2 - CARD B: TRAY, OSD & SYSTEM PREFERENCES =================
+            int card3Y = themeCardY + themeCardH + (int)(14 * dpiScale);
+            int card3H = (int)(286 * dpiScale);
 
             cardSettings = new RoundedCard();
-            cardSettings.Location = new Point(padX, card3Y);
+            cardSettings.Location = new Point(workX, card3Y);
             cardSettings.Size = new Size(cardW, card3H);
             cardSettings.CornerRadius = (int)(10 * dpiScale);
-            cardSettings.CardColor = Color.FromArgb(25, 27, 34);
-            cardSettings.BorderColor = Color.FromArgb(42, 46, 58);
+            cardSettings.CardColor = UiTheme.Surface;
+            cardSettings.BorderColor = UiTheme.Border;
+            cardSettings.Visible = false;
             this.Controls.Add(cardSettings);
 
             lblSettingsTitle = new Label();
-            lblSettingsTitle.Text = "功能设置与偏好";
-            lblSettingsTitle.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold, GraphicsUnit.Point);
-            lblSettingsTitle.ForeColor = Color.FromArgb(240, 245, 255);
+            lblSettingsTitle.Text = "托盘、浮窗与系统偏好";
+            lblSettingsTitle.Font = new Font("Microsoft YaHei UI", 9.8F, FontStyle.Bold, GraphicsUnit.Point);
+            lblSettingsTitle.ForeColor = UiTheme.Text;
             lblSettingsTitle.BackColor = Color.Transparent;
-            lblSettingsTitle.Location = new Point(cPad, (int)(14 * dpiScale));
+            lblSettingsTitle.Location = new Point(cPad, (int)(12 * dpiScale));
             lblSettingsTitle.AutoSize = true;
             cardSettings.Controls.Add(lblSettingsTitle);
 
+            int lblTitleW = (int)(110 * dpiScale);
+            int card3SegH = (int)(28 * dpiScale);
+            int seg1Gap = (int)(6 * dpiScale);
+            int seg1X = cPad + lblTitleW;
+            int segRightW = secW - lblTitleW;
+
             // Row 1: 托盘图标样式 (Capsule / Badge)
-            int row1Y = (int)(36 * dpiScale);
-            int lblTitleW = (int)(95 * dpiScale);
-            int card3SegH = (int)(26 * dpiScale);
+            int row1Y = (int)(48 * dpiScale);
 
             lblStyleTitle = new Label();
             lblStyleTitle.Text = "托盘图标样式";
             lblStyleTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            lblStyleTitle.ForeColor = Color.FromArgb(160, 168, 185);
+            lblStyleTitle.ForeColor = UiTheme.Muted;
             lblStyleTitle.BackColor = Color.Transparent;
             lblStyleTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblStyleTitle.Location = new Point(cPad, row1Y);
             lblStyleTitle.Size = new Size(lblTitleW, card3SegH);
             cardSettings.Controls.Add(lblStyleTitle);
 
-            int seg1Gap = (int)(6 * dpiScale);
-            int seg1W = (secW - lblTitleW - (seg1Gap * 2)) / 3;
-            int seg1X = cPad + lblTitleW;
+            int seg1W = (segRightW - (seg1Gap * 2)) / 3;
 
             btnStyleCapsule = new ModernSegmentButton();
             btnStyleCapsule.Text = "胶囊电池";
-            btnStyleCapsule.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnStyleCapsule.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnStyleCapsule.Location = new Point(seg1X, row1Y);
             btnStyleCapsule.Size = new Size(seg1W, card3SegH);
             btnStyleCapsule.Click += (s, e) => SetTrayStyle(0, false);
@@ -949,7 +1302,7 @@ namespace RazerBatteryTray
 
             btnStyleNum = new ModernSegmentButton();
             btnStyleNum.Text = "数字能量";
-            btnStyleNum.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnStyleNum.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnStyleNum.Location = new Point(seg1X + seg1W + seg1Gap, row1Y);
             btnStyleNum.Size = new Size(seg1W, card3SegH);
             btnStyleNum.Click += (s, e) => SetTrayStyle(1, false);
@@ -957,31 +1310,31 @@ namespace RazerBatteryTray
 
             btnStylePureNum = new ModernSegmentButton();
             btnStylePureNum.Text = "纯数字";
-            btnStylePureNum.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnStylePureNum.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnStylePureNum.Location = new Point(seg1X + (seg1W + seg1Gap) * 2, row1Y);
-            btnStylePureNum.Size = new Size(seg1W, card3SegH);
+            btnStylePureNum.Size = new Size(segRightW - (seg1W + seg1Gap) * 2, card3SegH);
             btnStylePureNum.Click += (s, e) => SetTrayStyle(2, false);
             cardSettings.Controls.Add(btnStylePureNum);
 
             // Row 2: 自动刷新频率 (30s / 1m / 5m)
-            int row2Y = (int)(68 * dpiScale);
+            int row2Y = (int)(90 * dpiScale);
 
             lblIntervalTitle = new Label();
             lblIntervalTitle.Text = "自动刷新频率";
             lblIntervalTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            lblIntervalTitle.ForeColor = Color.FromArgb(160, 168, 185);
+            lblIntervalTitle.ForeColor = UiTheme.Muted;
             lblIntervalTitle.BackColor = Color.Transparent;
             lblIntervalTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblIntervalTitle.Location = new Point(cPad, row2Y);
             lblIntervalTitle.Size = new Size(lblTitleW, card3SegH);
             cardSettings.Controls.Add(lblIntervalTitle);
 
-            int seg2Gap = (int)(6 * dpiScale);
-            int seg2W = (secW - lblTitleW - (seg2Gap * 2)) / 3;
+            int seg2Gap = seg1Gap;
+            int seg2W = seg1W;
 
             btnInt30s = new ModernSegmentButton();
             btnInt30s.Text = "30 秒";
-            btnInt30s.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnInt30s.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnInt30s.Location = new Point(seg1X, row2Y);
             btnInt30s.Size = new Size(seg2W, card3SegH);
             btnInt30s.Click += (s, e) => SetInterval(30000, false);
@@ -989,7 +1342,7 @@ namespace RazerBatteryTray
 
             btnInt1m = new ModernSegmentButton();
             btnInt1m.Text = "1 分钟";
-            btnInt1m.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnInt1m.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnInt1m.Location = new Point(seg1X + seg2W + seg2Gap, row2Y);
             btnInt1m.Size = new Size(seg2W, card3SegH);
             btnInt1m.Click += (s, e) => SetInterval(60000, false);
@@ -997,19 +1350,19 @@ namespace RazerBatteryTray
 
             btnInt5m = new ModernSegmentButton();
             btnInt5m.Text = "5 分钟";
-            btnInt5m.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnInt5m.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnInt5m.Location = new Point(seg1X + (seg2W + seg2Gap) * 2, row2Y);
-            btnInt5m.Size = new Size(seg2W, card3SegH);
+            btnInt5m.Size = new Size(segRightW - (seg2W + seg2Gap) * 2, card3SegH);
             btnInt5m.Click += (s, e) => SetInterval(300000, false);
             cardSettings.Controls.Add(btnInt5m);
 
             // Row 3: DPI 浮窗样式 (居中胶囊 / 阶梯能量 / 顶置微标)
-            int row3Y = (int)(100 * dpiScale);
+            int row3Y = (int)(132 * dpiScale);
 
             lblOsdStyleTitle = new Label();
             lblOsdStyleTitle.Text = "DPI 浮窗样式";
             lblOsdStyleTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            lblOsdStyleTitle.ForeColor = Color.FromArgb(160, 168, 185);
+            lblOsdStyleTitle.ForeColor = UiTheme.Muted;
             lblOsdStyleTitle.BackColor = Color.Transparent;
             lblOsdStyleTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblOsdStyleTitle.Location = new Point(cPad, row3Y);
@@ -1018,7 +1371,7 @@ namespace RazerBatteryTray
 
             btnOsdStyleCapsule = new ModernSegmentButton();
             btnOsdStyleCapsule.Text = "居中胶囊";
-            btnOsdStyleCapsule.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnOsdStyleCapsule.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnOsdStyleCapsule.Location = new Point(seg1X, row3Y);
             btnOsdStyleCapsule.Size = new Size(seg2W, card3SegH);
             btnOsdStyleCapsule.Click += (s, e) => SetOsdStyle(0, true);
@@ -1026,7 +1379,7 @@ namespace RazerBatteryTray
 
             btnOsdStyleGauge = new ModernSegmentButton();
             btnOsdStyleGauge.Text = "阶梯能量";
-            btnOsdStyleGauge.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnOsdStyleGauge.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnOsdStyleGauge.Location = new Point(seg1X + seg2W + seg2Gap, row3Y);
             btnOsdStyleGauge.Size = new Size(seg2W, card3SegH);
             btnOsdStyleGauge.Click += (s, e) => SetOsdStyle(1, true);
@@ -1034,26 +1387,26 @@ namespace RazerBatteryTray
 
             btnOsdStyleCompact = new ModernSegmentButton();
             btnOsdStyleCompact.Text = "顶置微标";
-            btnOsdStyleCompact.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            btnOsdStyleCompact.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             btnOsdStyleCompact.Location = new Point(seg1X + (seg2W + seg2Gap) * 2, row3Y);
-            btnOsdStyleCompact.Size = new Size(seg2W, card3SegH);
+            btnOsdStyleCompact.Size = new Size(segRightW - (seg2W + seg2Gap) * 2, card3SegH);
             btnOsdStyleCompact.Click += (s, e) => SetOsdStyle(2, true);
             cardSettings.Controls.Add(btnOsdStyleCompact);
 
-            // Row 4: 界面缩放比例 (小 80% / 中 90% / 大 115% / ↺ 推荐)
-            int row4Y = (int)(132 * dpiScale);
+            // Row 4: 界面缩放比例 (小 80% / 中 90% / 大 115% / 推荐)
+            int row4Y = (int)(174 * dpiScale);
             lblZoomTitle = new Label();
             lblZoomTitle.Text = "界面缩放比例";
             lblZoomTitle.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
-            lblZoomTitle.ForeColor = Color.FromArgb(160, 168, 185);
+            lblZoomTitle.ForeColor = UiTheme.Muted;
             lblZoomTitle.BackColor = Color.Transparent;
             lblZoomTitle.TextAlign = ContentAlignment.MiddleLeft;
             lblZoomTitle.Location = new Point(cPad, row4Y);
             lblZoomTitle.Size = new Size(lblTitleW, card3SegH);
             cardSettings.Controls.Add(lblZoomTitle);
 
-            int seg4Gap = (int)(6 * dpiScale);
-            int seg4W = (secW - lblTitleW - (seg4Gap * 3)) / 4;
+            int seg4Gap = seg1Gap;
+            int seg4W = (segRightW - (seg4Gap * 3)) / 4;
 
             btnZoomSmall = new ModernSegmentButton();
             btnZoomSmall.Text = "小 80%";
@@ -1083,28 +1436,34 @@ namespace RazerBatteryTray
             btnZoomReset.Text = string.Format("{0}%", GetRecommendedScalePercent());
             btnZoomReset.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
             btnZoomReset.Location = new Point(seg1X + (seg4W + seg4Gap) * 3, row4Y);
-            btnZoomReset.Size = new Size(seg4W, card3SegH);
+            btnZoomReset.Size = new Size(segRightW - (seg4W + seg4Gap) * 3, card3SegH);
             btnZoomReset.Click += (s, e) => ResetWindowScale();
             cardSettings.Controls.Add(btnZoomReset);
             toolTipTop.SetToolTip(btnZoomReset, "一键重置为当前屏幕最佳推荐缩放比例 (快捷键: Ctrl + 0)");
             UpdateZoomPresetButtonSelection();
 
-            // Row 4: Modern subtle divider
             divSettings = new SubtleDivider();
-            divSettings.Location = new Point(cPad, (int)(164 * dpiScale));
-            divSettings.Size = new Size(secW, (int)(6 * dpiScale));
+            divSettings.Visible = false;
             cardSettings.Controls.Add(divSettings);
 
-            // Row 5: Checkboxes in 2x2 grid
-            int chkY1 = (int)(172 * dpiScale);
-            int chkY2 = (int)(197 * dpiScale);
-            int chkGap = (int)(14 * dpiScale);
+            cardSettings.DividerYPositions = new int[] {
+                (int)(40 * dpiScale),
+                (int)(83 * dpiScale),
+                (int)(125 * dpiScale),
+                (int)(167 * dpiScale),
+                (int)(212 * dpiScale)
+            };
+
+            // Row 5: OpenMouse Pill Toggle Switches in 2x2 grid
+            int chkY1 = (int)(222 * dpiScale);
+            int chkY2 = (int)(252 * dpiScale);
+            int chkGap = (int)(16 * dpiScale);
             int chkW = (secW - chkGap) / 2;
             int chkH = (int)(24 * dpiScale);
 
             chkAutoStart = new ModernCheckBox();
             chkAutoStart.Text = "开机自动启动";
-            chkAutoStart.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoStart.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             chkAutoStart.Location = new Point(cPad, chkY1);
             chkAutoStart.Size = new Size(chkW, chkH);
             chkAutoStart.CheckedChanged += (s, e) => {
@@ -1115,7 +1474,7 @@ namespace RazerBatteryTray
 
             chkAutoStartShowUI = new ModernCheckBox();
             chkAutoStartShowUI.Text = "开机弹出主窗口";
-            chkAutoStartShowUI.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            chkAutoStartShowUI.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             chkAutoStartShowUI.Location = new Point(cPad + chkW + chkGap, chkY1);
             chkAutoStartShowUI.Size = new Size(chkW, chkH);
             chkAutoStartShowUI.CheckedChanged += (s, e) => {
@@ -1126,7 +1485,7 @@ namespace RazerBatteryTray
 
             chkLowAlert = new ModernCheckBox();
             chkLowAlert.Text = "低电量提醒 (≤20%)";
-            chkLowAlert.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            chkLowAlert.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             chkLowAlert.Location = new Point(cPad, chkY2);
             chkLowAlert.Size = new Size(chkW, chkH);
             chkLowAlert.TextActsAsActionLink = true;
@@ -1135,12 +1494,12 @@ namespace RazerBatteryTray
                 if (isUpdatingUI) return;
                 SetLowBatteryAlert(chkLowAlert.Checked);
             };
-            toolTipTop.SetToolTip(chkLowAlert, "勾选左侧方框开关总提醒；点击文字自定义通知/主界面变色/托盘变色");
+            toolTipTop.SetToolTip(chkLowAlert, "点击左侧开关启停提醒；点击文字自定义通知/主界面变色/托盘变色");
             cardSettings.Controls.Add(chkLowAlert);
 
             chkDpiOsd = new ModernCheckBox();
             chkDpiOsd.Text = "DPI 切换屏幕提示 (OSD)";
-            chkDpiOsd.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Regular, GraphicsUnit.Point);
+            chkDpiOsd.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Regular, GraphicsUnit.Point);
             chkDpiOsd.Location = new Point(cPad + chkW + chkGap, chkY2);
             chkDpiOsd.Size = new Size(chkW, chkH);
             chkDpiOsd.CheckedChanged += (s, e) => {
@@ -1149,33 +1508,22 @@ namespace RazerBatteryTray
             };
             cardSettings.Controls.Add(chkDpiOsd);
 
-            // Note inside Card 3 (hidden to keep surface clean without AI footnote clutter)
             lblSettingsTip = new Label();
             lblSettingsTip.Text = "";
-            lblSettingsTip.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular, GraphicsUnit.Point);
-            lblSettingsTip.ForeColor = Color.FromArgb(120, 128, 142);
-            lblSettingsTip.BackColor = cardSettings.CardColor;
-            lblSettingsTip.Location = new Point(cPad, (int)(222 * dpiScale));
-            lblSettingsTip.AutoSize = true;
             lblSettingsTip.Visible = false;
             cardSettings.Controls.Add(lblSettingsTip);
 
-            // ================= BOTTOM ROW: ACTIONS =================
-            int card4Y = card3Y + card3H + (int)(14 * dpiScale);
-            int btnH = (int)(38 * dpiScale);
-            int btnGap = (int)(14 * dpiScale);
-            int btnW = (cardW - btnGap) / 2;
-
+            // ================= HEADER RIGHT ACTIONS: REFRESH & MINIMIZE TO TRAY =================
             btnRefresh = new ModernButton();
             btnRefresh.Text = "立即刷新";
-            btnRefresh.Location = new Point(padX, card4Y);
-            btnRefresh.Size = new Size(btnW, btnH);
-            btnRefresh.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
-            btnRefresh.NormalColor = Color.FromArgb(0, 200, 83);
-            btnRefresh.HoverColor = Color.FromArgb(0, 230, 118);
-            btnRefresh.PressedColor = Color.FromArgb(0, 160, 65);
-            btnRefresh.ForeColor = Color.FromArgb(10, 24, 15);
-            btnRefresh.CornerRadius = (int)(8 * dpiScale);
+            btnRefresh.Size = new Size(refBtnW, actBtnH);
+            btnRefresh.Location = new Point(workX + cardW - trayBtnW - refBtnW - actGap, actY);
+            btnRefresh.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Bold, GraphicsUnit.Point);
+            btnRefresh.NormalColor = UiTheme.Primary;
+            btnRefresh.HoverColor = UiTheme.PrimaryHover;
+            btnRefresh.PressedColor = UiTheme.Primary;
+            btnRefresh.ForeColor = UiTheme.OnPrimary;
+            btnRefresh.CornerRadius = (int)(6 * dpiScale);
             btnRefresh.Click += (s, e) => {
                 if ((DateTime.Now - lastManualRefreshTime).TotalMilliseconds < 400) return;
                 lastManualRefreshTime = DateTime.Now;
@@ -1185,23 +1533,24 @@ namespace RazerBatteryTray
             this.Controls.Add(btnRefresh);
 
             btnHideToTray = new ModernButton();
-            btnHideToTray.Text = "最小化到托盘";
-            btnHideToTray.Location = new Point(padX + btnW + btnGap, card4Y);
-            btnHideToTray.Size = new Size(btnW, btnH);
-            btnHideToTray.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold, GraphicsUnit.Point);
-            btnHideToTray.NormalColor = Color.FromArgb(36, 39, 49);
-            btnHideToTray.HoverColor = Color.FromArgb(48, 52, 65);
-            btnHideToTray.PressedColor = Color.FromArgb(28, 30, 38);
-            btnHideToTray.BorderColor = Color.FromArgb(58, 63, 78);
-            btnHideToTray.ForeColor = Color.White;
-            btnHideToTray.CornerRadius = (int)(8 * dpiScale);
+            btnHideToTray.Text = "托盘";
+            btnHideToTray.Size = new Size(trayBtnW, actBtnH);
+            btnHideToTray.Location = new Point(workX + cardW - trayBtnW, actY);
+            btnHideToTray.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular, GraphicsUnit.Point);
+            btnHideToTray.NormalColor = UiTheme.Surface;
+            btnHideToTray.HoverColor = UiTheme.Surface2;
+            btnHideToTray.PressedColor = UiTheme.Surface3;
+            btnHideToTray.BorderColor = UiTheme.BorderStrong;
+            btnHideToTray.ForeColor = UiTheme.Text;
+            btnHideToTray.CornerRadius = (int)(6 * dpiScale);
             btnHideToTray.Click += (s, e) => {
                 this.Hide();
             };
+            toolTipTop.SetToolTip(btnHideToTray, "最小化到系统托盘后台常驻");
             this.Controls.Add(btnHideToTray);
 
-            int clientH = card4Y + btnH + (int)(16 * dpiScale);
-            UpdateMainFormClientSize(baseW, clientH);
+            ApplyUiTheme();
+            SelectMainTab(0);
         }
 
         // 左列「标签 / 开关」栏的宽度：按真实文字实测动态计算。
@@ -1211,21 +1560,26 @@ namespace RazerBatteryTray
         // 而右侧第一个回报率按钮正好紧贴该栏右边缘起排。故此处按最宽文案实测取值。
         private int MeasurePerfLabelColumnW()
         {
-            int boxAndGap = 25; // 与 ModernCheckBox.OnPaint 的 boxRect.Right + 8 保持一致
-            int breathing = (int)Math.Ceiling(4 * dpiScale);
+            int boxAndGap = (int)Math.Ceiling(32 * dpiScale); // Pill switch track (~26px) + gap (6px)
+            int breathing = (int)Math.Ceiling(6 * dpiScale);
             int widest = 0;
 
             if (lblDpiTitle != null) { int w = TextRenderer.MeasureText(lblDpiTitle.Text, lblDpiTitle.Font).Width; if (w > widest) widest = w; }
             if (lblRateTitle != null) { int w = TextRenderer.MeasureText(lblRateTitle.Text, lblRateTitle.Font).Width; if (w > widest) widest = w; }
+            if (lblCompModeTitle != null) { int w = TextRenderer.MeasureText(lblCompModeTitle.Text, lblCompModeTitle.Font).Width; if (w > widest) widest = w; }
+            if (lblLodTitle != null) { int w = TextRenderer.MeasureText(lblLodTitle.Text, lblLodTitle.Font).Width; if (w > widest) widest = w; }
             if (lblNuphyBrightTitle != null) { int w = TextRenderer.MeasureText(lblNuphyBrightTitle.Text, lblNuphyBrightTitle.Font).Width; if (w > widest) widest = w; }
             if (chkAutoGameDpi != null) { int w = TextRenderer.MeasureText(chkAutoGameDpi.Text, chkAutoGameDpi.Font).Width; if (w > widest) widest = w; }
             if (chkAutoGameRate != null) { int w = TextRenderer.MeasureText(chkAutoGameRate.Text, chkAutoGameRate.Font).Width; if (w > widest) widest = w; }
+            if (chkAutoGameCompMode != null) { int w = TextRenderer.MeasureText(chkAutoGameCompMode.Text, chkAutoGameCompMode.Font).Width; if (w > widest) widest = w; }
+            if (chkAutoGameHyperMode != null) { int w = TextRenderer.MeasureText(chkAutoGameHyperMode.Text, chkAutoGameHyperMode.Font).Width; if (w > widest) widest = w; }
+            if (chkAutoGameSpeedClick != null) { int w = TextRenderer.MeasureText(chkAutoGameSpeedClick.Text, chkAutoGameSpeedClick.Font).Width; if (w > widest) widest = w; }
+            if (chkAutoGameLod != null) { int w = TextRenderer.MeasureText(chkAutoGameLod.Text, chkAutoGameLod.Font).Width; if (w > widest) widest = w; }
 
-            // 兜底：控件尚未创建时按最长内置文案「常规回报率 / 电竞回报率」的实测宽度。
             if (widest <= 0) widest = 68;
 
             int needed = widest + boxAndGap + breathing;
-            int minW = (int)Math.Ceiling(82 * dpiScale);
+            int minW = (int)Math.Ceiling(96 * dpiScale);
             return (needed > minW) ? needed : minW;
         }
 
@@ -1242,9 +1596,9 @@ namespace RazerBatteryTray
                 return;
             }
 
-            int cPad = (int)(14 * dpiScale);
+            int cPad = (int)(16 * dpiScale);
             int secW = cardPerformance.ClientSize.Width - (cPad * 2);
-            int r1Y = (int)(38 * dpiScale);
+            int r1Y = (int)(48 * dpiScale);
             int lblW = MeasurePerfLabelColumnW();
             int segH = (int)(28 * dpiScale);
 
@@ -1325,8 +1679,6 @@ namespace RazerBatteryTray
             }
         }
 
-        // 电竞回报率档位按钮的统一可用性：设备锁死回报率时保持 Enabled=true + IsReadOnly=true，
-        // 这样既能灰化不可编辑，又能继续悬停弹出原生气泡（Enabled=false 会让 ToolTip 失效）。
         private void ApplyGameRateButtonState(ModernSegmentButton btn)
         {
             if (btn == null) return;
@@ -1348,9 +1700,9 @@ namespace RazerBatteryTray
                 return;
             }
 
-            int cPad = (int)(14 * dpiScale);
+            int cPad = (int)(16 * dpiScale);
             int secW = cardPerformance.ClientSize.Width - (cPad * 2);
-            int r2Y = (int)(75 * dpiScale);
+            int r2Y = (int)(88 * dpiScale);
             int lblW = MeasurePerfLabelColumnW();
             int segH = (int)(28 * dpiScale);
 
@@ -1359,11 +1711,8 @@ namespace RazerBatteryTray
             int gap = (int)(5 * dpiScale);
             int manageBtnW = segH;
 
-            // 回报率最多 5 档快捷显示
-            // 严格按设备实际上报的回报率数量渲染：有多少档就显示多少，绝不补默认值。
             int count = (pollingRateValues != null) ? Math.Min(5, Math.Min(btnRates.Length, pollingRateValues.Length)) : 0;
 
-            // 1. 常规桌面回报率档位（末尾空出齿轮按钮位置）
             int remainingW = availableW - manageBtnW - gap;
             int hzSegW = (count > 0) ? ((remainingW - (count - 1) * gap) / count) : remainingW;
 
@@ -1410,18 +1759,18 @@ namespace RazerBatteryTray
         private void RelayoutPerformanceControls()
         {
             if (cardPerformance == null) return;
-            int cPad = (int)(14 * dpiScale);
+            int cPad = (int)(16 * dpiScale);
             int secW = cardPerformance.ClientSize.Width - (cPad * 2);
             int lblW = MeasurePerfLabelColumnW();
             int segH = (int)(28 * dpiScale);
 
             if (lblLiveRateBadge != null)
             {
-                lblLiveRateBadge.Location = new Point(cardPerformance.ClientSize.Width - cPad - (int)(270 * dpiScale), (int)(12 * dpiScale));
-                lblLiveRateBadge.Size = new Size((int)(270 * dpiScale), (int)(22 * dpiScale));
+                lblLiveRateBadge.Location = new Point(cardPerformance.ClientSize.Width - cPad - (int)(290 * dpiScale), (int)(11 * dpiScale));
+                lblLiveRateBadge.Size = new Size((int)(290 * dpiScale), (int)(22 * dpiScale));
             }
 
-            int r1Y = (int)(38 * dpiScale);
+            int r1Y = (int)(48 * dpiScale);
             if (lblDpiTitle != null)
             {
                 lblDpiTitle.TextAlign = ContentAlignment.MiddleLeft;
@@ -1430,15 +1779,20 @@ namespace RazerBatteryTray
             }
             RelayoutDpiButtons();
 
+            int r2Y = (int)(88 * dpiScale);
             if (lblRateTitle != null)
             {
                 lblRateTitle.TextAlign = ContentAlignment.MiddleLeft;
-                lblRateTitle.Location = new Point(cPad, (int)(75 * dpiScale));
+                lblRateTitle.Location = new Point(cPad, r2Y);
                 lblRateTitle.Size = new Size(lblW, segH);
             }
             RelayoutRateButtons();
 
             bool supportsAutoGameRate = IsSelectedDeviceSupportingAutoGameRate();
+            bool supportsCompMode = IsSelectedDeviceSupportingCompetitiveMode();
+            bool supportsHyperMode = IsSelectedDeviceSupportingHyperMode();
+            bool supportsSpeedClick = IsSelectedDeviceSupportingSpeedClick();
+            bool supportsLod = IsSelectedDeviceSupportingLod();
             bool hasOfflineData = (selectedDevice == null || selectedDevice.IsConnected ||
                                    (dpiStageList != null && dpiStageList.Count > 0) ||
                                    (pollingRateValues != null && pollingRateValues.Length > 0));
@@ -1447,42 +1801,240 @@ namespace RazerBatteryTray
                 if (lblDpiTitle != null) lblDpiTitle.Visible = false;
                 if (lblRateTitle != null) lblRateTitle.Visible = false;
                 supportsAutoGameRate = false;
+                supportsCompMode = false;
+                supportsHyperMode = false;
+                supportsSpeedClick = false;
+                supportsLod = false;
             }
             else if (selectedDevice != null && !selectedDevice.IsConnected && (dpiStageList == null || dpiStageList.Count == 0))
             {
                 if (lblDpiTitle != null) lblDpiTitle.Visible = false;
             }
 
-            // Row 3: 全屏游戏自动优化总开关 + 游戏管理 (恒定 Y = 112)
-            int gameSwY = (int)(112 * dpiScale);
             int gap = (int)(6 * dpiScale);
-            bool isOptExpanded = IsAnyAutoGameOptEnabledForDevice(selectedDevice);
+            int availableW = secW - lblW;
+            int hzStartX = cPad + lblW;
+            int hwRowStep = (int)(40 * dpiScale);
+            int hwTallRowStep = (int)(52 * dpiScale);
+
+            // Hardware Card Dividers
+            List<int> hwDivs = new List<int>();
+            if (supportsAutoGameRate)
+            {
+                hwDivs.Add((int)(40 * dpiScale));
+                hwDivs.Add((int)(80 * dpiScale));
+            }
+
+            // Row 3 in cardPerformance (仅支持竞技模式的设备显示): 竞技模式手动切换
+            int compRowY = (int)(128 * dpiScale);
+            int topExtraOffset = 0;
+            if (lblCompModeTitle != null)
+            {
+                lblCompModeTitle.TextAlign = ContentAlignment.MiddleLeft;
+                lblCompModeTitle.Location = new Point(cPad, compRowY);
+                lblCompModeTitle.Size = new Size(lblW, segH);
+                lblCompModeTitle.Visible = supportsCompMode;
+            }
+            int compSegW = (availableW - gap) / 2;
+            if (btnCompModeOff != null)
+            {
+                btnCompModeOff.Location = new Point(hzStartX, compRowY);
+                btnCompModeOff.Size = new Size(compSegW, segH);
+                btnCompModeOff.Visible = supportsCompMode;
+                if (supportsCompMode && !isUserSizingDrag) toolTipTop.SetToolTip(btnCompModeOff, "标准功耗模式（关闭 ≥20000FPS 静态帧率扫描）");
+            }
+            if (btnCompModeOn != null)
+            {
+                btnCompModeOn.Location = new Point(hzStartX + compSegW + gap, compRowY);
+                btnCompModeOn.Size = new Size(availableW - compSegW - gap, segH);
+                btnCompModeOn.Visible = supportsCompMode;
+                if (supportsCompMode && !isUserSizingDrag) toolTipTop.SetToolTip(btnCompModeOn, "竞技模式：传感器以 ≥20000FPS 静态帧率扫描，延迟更低（兼容 2K/4K/8K，功耗略增）");
+            }
+            if (supportsCompMode)
+            {
+                hwDivs.Add((int)(120 * dpiScale));
+                topExtraOffset += hwRowStep;
+            }
+
+            // Row 4 in cardPerformance (仅支持 LOD 的设备显示): 静默高度手动切换
+            int lodRowY = (int)(128 * dpiScale) + topExtraOffset;
+            if (supportsLod)
+            {
+                lodOptionValues = GetSupportedLodOptionsForDevice(selectedDevice);
+                hwDivs.Add(lodRowY - (int)(8 * dpiScale));
+            }
+            if (lblLodTitle != null)
+            {
+                lblLodTitle.TextAlign = ContentAlignment.MiddleLeft;
+                lblLodTitle.Location = new Point(cPad, lodRowY);
+                lblLodTitle.Size = new Size(lblW, segH);
+                lblLodTitle.Visible = supportsLod;
+            }
+            if (btnLodOptions != null)
+            {
+                int lodCount = (supportsLod && lodOptionValues != null) ? Math.Min(btnLodOptions.Length, lodOptionValues.Length) : 0;
+                int lodSegW = (lodCount > 0) ? ((availableW - (lodCount - 1) * gap) / lodCount) : availableW;
+                for (int i = 0; i < btnLodOptions.Length; i++)
+                {
+                    if (btnLodOptions[i] != null)
+                    {
+                        if (i < lodCount)
+                        {
+                            int lv = lodOptionValues[i];
+                            btnLodOptions[i].Text = MouseBatteryInfo.FormatLodTenthsMm(lv);
+                            btnLodOptions[i].Location = new Point(hzStartX + i * (lodSegW + gap), lodRowY);
+                            btnLodOptions[i].Size = new Size(lodSegW, segH);
+                            btnLodOptions[i].Visible = true;
+                            if (!isUserSizingDrag) toolTipTop.SetToolTip(btnLodOptions[i], "静默高度 (LOD): " + btnLodOptions[i].Text + "（抬起鼠标超过该高度后停止响应）");
+                        }
+                        else
+                        {
+                            btnLodOptions[i].Visible = false;
+                        }
+                    }
+                }
+            }
+            if (supportsLod)
+            {
+                topExtraOffset += hwRowStep;
+            }
+
+            // Row 5 in cardPerformance (按能力显隐): Hyper Mode 独立开关行（主标题 + 浅灰副标题 + 右侧圆角药丸开关）
+            int hyperRowY = (int)(128 * dpiScale) + topExtraOffset;
+            int hyperToggleW = (int)(52 * dpiScale);
+            int hyperTextW = Math.Max((int)(120 * dpiScale), secW - hyperToggleW - (int)(12 * dpiScale));
+            if (supportsHyperMode)
+            {
+                hwDivs.Add(hyperRowY - (int)(8 * dpiScale));
+            }
+            if (lblHyperModeTitle != null)
+            {
+                lblHyperModeTitle.Location = new Point(cPad, hyperRowY);
+                lblHyperModeTitle.Size = new Size(hyperTextW, (int)(20 * dpiScale));
+                lblHyperModeTitle.Visible = supportsHyperMode;
+            }
+            if (lblHyperModeSub != null)
+            {
+                lblHyperModeSub.Location = new Point(cPad, hyperRowY + (int)(21 * dpiScale));
+                lblHyperModeSub.Size = new Size(hyperTextW, (int)(17 * dpiScale));
+                lblHyperModeSub.Visible = supportsHyperMode;
+            }
+            if (chkHyperMode != null)
+            {
+                chkHyperMode.Location = new Point(cPad + secW - hyperToggleW, hyperRowY + (int)(6 * dpiScale));
+                chkHyperMode.Size = new Size(hyperToggleW, (int)(26 * dpiScale));
+                chkHyperMode.Visible = supportsHyperMode;
+                if (supportsHyperMode && !isUserSizingDrag) toolTipTop.SetToolTip(chkHyperMode, "Hyper Mode：原厂固件传感器高性能模式");
+            }
+            if (supportsHyperMode)
+            {
+                topExtraOffset += hwTallRowStep;
+            }
+
+            // Row 6 in cardPerformance (按能力显隐): Speed Click 双独立开关行（左键 / Slot 1 与 右键 / Slot 2）
+            int speedRowY = (int)(128 * dpiScale) + topExtraOffset;
+            int scGap = (int)(12 * dpiScale);
+            int scSwW = (int)(124 * dpiScale);
+            if (chkSpeedClickSlot1 != null)
+            {
+                int m1 = TextRenderer.MeasureText(chkSpeedClickSlot1.Text, chkSpeedClickSlot1.Font).Width + (int)(40 * dpiScale);
+                if (m1 > scSwW) scSwW = m1;
+            }
+            if (chkSpeedClickSlot2 != null)
+            {
+                int m2 = TextRenderer.MeasureText(chkSpeedClickSlot2.Text, chkSpeedClickSlot2.Font).Width + (int)(40 * dpiScale);
+                if (m2 > scSwW) scSwW = m2;
+            }
+            int scPairW = scSwW * 2 + scGap;
+            if (scPairW > (int)(secW * 0.56f))
+            {
+                scSwW = Math.Max((int)(96 * dpiScale), ((int)(secW * 0.56f) - scGap) / 2);
+                scPairW = scSwW * 2 + scGap;
+            }
+            int scTextW = Math.Max((int)(120 * dpiScale), secW - scPairW - (int)(10 * dpiScale));
+            if (supportsSpeedClick)
+            {
+                hwDivs.Add(speedRowY - (int)(8 * dpiScale));
+            }
+            if (lblSpeedClickTitle != null)
+            {
+                lblSpeedClickTitle.Location = new Point(cPad, speedRowY);
+                lblSpeedClickTitle.Size = new Size(scTextW, (int)(20 * dpiScale));
+                lblSpeedClickTitle.Visible = supportsSpeedClick;
+            }
+            if (lblSpeedClickSub != null)
+            {
+                lblSpeedClickSub.Location = new Point(cPad, speedRowY + (int)(21 * dpiScale));
+                lblSpeedClickSub.Size = new Size(scTextW, (int)(17 * dpiScale));
+                lblSpeedClickSub.Visible = supportsSpeedClick;
+            }
+            int scRightEdge = cPad + secW;
+            if (chkSpeedClickSlot2 != null)
+            {
+                chkSpeedClickSlot2.Location = new Point(scRightEdge - scSwW, speedRowY + (int)(6 * dpiScale));
+                chkSpeedClickSlot2.Size = new Size(scSwW, (int)(26 * dpiScale));
+                chkSpeedClickSlot2.Visible = supportsSpeedClick;
+                if (supportsSpeedClick && !isUserSizingDrag) toolTipTop.SetToolTip(chkSpeedClickSlot2, "右键 (Slot 2) Speed Click 开关");
+            }
+            if (chkSpeedClickSlot1 != null)
+            {
+                chkSpeedClickSlot1.Location = new Point(scRightEdge - scSwW * 2 - scGap, speedRowY + (int)(6 * dpiScale));
+                chkSpeedClickSlot1.Size = new Size(scSwW, (int)(26 * dpiScale));
+                chkSpeedClickSlot1.Visible = supportsSpeedClick;
+                if (supportsSpeedClick && !isUserSizingDrag) toolTipTop.SetToolTip(chkSpeedClickSlot1, "左键 (Slot 1) Speed Click 开关");
+            }
+            if (supportsSpeedClick)
+            {
+                topExtraOffset += hwTallRowStep;
+            }
+
+            cardPerformance.DividerYPositions = hwDivs.Count > 0 ? hwDivs.ToArray() : null;
+            cardPerformance.Invalidate();
+
+            // ================= TAB 1: cardGameOpt LAYOUT =================
+            if (cardGameOpt == null) return;
+            int gSecW = cardGameOpt.ClientSize.Width - (cPad * 2);
+            int gAvailW = gSecW - lblW;
+            int gStartX = cPad + lblW;
+            int gRowStep = (int)(42 * dpiScale);
+
+            if (lblGameOptTitle != null) lblGameOptTitle.Location = new Point(cPad, (int)(12 * dpiScale));
+            if (lblGameOptSub != null) lblGameOptSub.Location = new Point(cPad, (int)(33 * dpiScale));
+
+            if (lblGameOptEmpty != null)
+            {
+                lblGameOptEmpty.Location = new Point(cPad, (int)(66 * dpiScale));
+                lblGameOptEmpty.Size = new Size(gSecW, (int)(76 * dpiScale));
+                lblGameOptEmpty.Visible = !supportsAutoGameRate;
+            }
+
+            List<int> gDivs = new List<int>();
+            gDivs.Add((int)(56 * dpiScale));
+
+            int gameSwY = (int)(64 * dpiScale);
+            bool isOptExpanded = IsAutoGameOptExpandedForSelectedDevice();
             bool showExpanded = supportsAutoGameRate && isOptExpanded;
-            var syncAct = HasGameOptSyncAction(selectedDevice) ? GetGameOptSyncAction(selectedDevice) : null;
-            bool showCustomOpt = showExpanded && (syncAct != null);
-            int chkOptW = showExpanded ? (int)(160 * dpiScale) : secW;
-            int btnMgrW = secW - (int)(160 * dpiScale) - gap;
+            int chkOptW = showExpanded ? (int)(178 * dpiScale) : gSecW;
+            int btnMgrW = gSecW - (int)(178 * dpiScale) - gap;
 
             if (chkAutoGameOpt != null)
             {
                 chkAutoGameOpt.Location = new Point(cPad, gameSwY);
-                chkAutoGameOpt.Size = new Size(chkOptW, (int)(26 * dpiScale));
+                chkAutoGameOpt.Size = new Size(chkOptW, segH);
                 chkAutoGameOpt.Visible = supportsAutoGameRate;
             }
             if (btnManageGames != null)
             {
-                int btnMgrX = cPad + (int)(160 * dpiScale) + gap;
+                int btnMgrX = cPad + (int)(178 * dpiScale) + gap;
                 btnManageGames.Location = new Point(btnMgrX, gameSwY);
-                btnManageGames.Size = new Size(btnMgrW, (int)(26 * dpiScale));
-                btnManageGames.CornerRadius = (int)(5 * dpiScale);
+                btnManageGames.Size = new Size(btnMgrW, segH);
+                btnManageGames.CornerRadius = (int)(6 * dpiScale);
                 btnManageGames.Visible = showExpanded;
             }
 
-            int availableW = secW - lblW;
-            int hzStartX = cPad + lblW;
-
-            // Row 4: 电竞 DPI 档位 (恒定 Y = 147)
-            int r4Y = (int)(147 * dpiScale);
+            // Row 2 in cardGameOpt: 电竞 DPI 档位
+            int r4Y = (int)(106 * dpiScale);
+            if (showExpanded) gDivs.Add(r4Y - (int)(8 * dpiScale));
             if (chkAutoGameDpi != null)
             {
                 chkAutoGameDpi.Location = new Point(cPad, r4Y);
@@ -1492,14 +2044,14 @@ namespace RazerBatteryTray
             if (btnGameDpiStages != null)
             {
                 int dpiCount = Math.Min(btnGameDpiStages.Length, dpiStageList.Count);
-                int stageW = (dpiCount > 0) ? ((availableW - (dpiCount - 1) * gap) / dpiCount) : availableW;
+                int stageW = (dpiCount > 0) ? ((gAvailW - (dpiCount - 1) * gap) / dpiCount) : gAvailW;
                 for (int i = 0; i < btnGameDpiStages.Length; i++)
                 {
                     if (btnGameDpiStages[i] != null)
                     {
                         if (i < dpiCount)
                         {
-                            btnGameDpiStages[i].Location = new Point(hzStartX + i * (stageW + gap), r4Y);
+                            btnGameDpiStages[i].Location = new Point(gStartX + i * (stageW + gap), r4Y);
                             btnGameDpiStages[i].Size = new Size(stageW, segH);
                             int valX = (dpiStageList != null && i < dpiStageList.Count) ? dpiStageList[i] : 0;
                             int valY = (selectedDevice != null && selectedDevice.DpiStagesY != null && selectedDevice.DpiStagesY.Length > i) ? selectedDevice.DpiStagesY[i] : valX;
@@ -1518,8 +2070,6 @@ namespace RazerBatteryTray
                                 btnGameDpiStages[i].Font = DpiScaleHelper.GetCachedScaledFont("Segoe UI", 8.8F, FontStyle.Bold, dpiScale, systemDpiScale);
                                 if (!isUserSizingDrag) toolTipTop.SetToolTip(btnGameDpiStages[i], string.Format("全屏电竞第 {0} 档: {1} DPI", i + 1, valX));
                             }
-
-
                             btnGameDpiStages[i].Enabled = autoGameDpiEnabled;
                             btnGameDpiStages[i].Visible = showExpanded;
                         }
@@ -1532,8 +2082,9 @@ namespace RazerBatteryTray
                 UpdateGameDpiButtonSelection(gameDpiStage);
             }
 
-            // Row 5: 电竞回报率 (恒定 Y = 184)
-            int r5Y = (int)(184 * dpiScale);
+            // Row 3 in cardGameOpt: 电竞回报率
+            int r5Y = (int)(148 * dpiScale);
+            if (showExpanded) gDivs.Add(r5Y - (int)(8 * dpiScale));
             if (chkAutoGameRate != null)
             {
                 chkAutoGameRate.Location = new Point(cPad, r5Y);
@@ -1549,7 +2100,7 @@ namespace RazerBatteryTray
             if (btnGameRates != null)
             {
                 int rateCount = (pollingRateValues != null) ? Math.Min(5, Math.Min(btnGameRates.Length, pollingRateValues.Length)) : 0;
-                int gameSegW = (rateCount > 0) ? ((availableW - (rateCount - 1) * gap) / rateCount) : availableW;
+                int gameSegW = (rateCount > 0) ? ((gAvailW - (rateCount - 1) * gap) / rateCount) : gAvailW;
                 for (int i = 0; i < btnGameRates.Length; i++)
                 {
                     if (btnGameRates[i] != null)
@@ -1557,7 +2108,7 @@ namespace RazerBatteryTray
                         if (i < rateCount && pollingRateValues != null && i < pollingRateValues.Length)
                         {
                             int hzVal = pollingRateValues[i];
-                            btnGameRates[i].Location = new Point(hzStartX + i * (gameSegW + gap), r5Y);
+                            btnGameRates[i].Location = new Point(gStartX + i * (gameSegW + gap), r5Y);
                             btnGameRates[i].Size = new Size(gameSegW, segH);
                             if (gameSegW < (int)(46 * dpiScale) && hzVal >= 1000)
                             {
@@ -1584,50 +2135,171 @@ namespace RazerBatteryTray
                 }
             }
 
-            // Row 5.5: 设备扩展特性游戏联动开关（仅当鼠标驱动声明 SyncWithGameOptimization 时显示）
-            if (chkAutoGameCustomAction != null)
+            // Row 4 in cardGameOpt (仅支持 20K 竞技模式的设备显示): 竞技模式联动
+            int gameExtraOffset = 0;
+            int r5aY = (int)(190 * dpiScale);
+            bool showGameComp = showExpanded && supportsCompMode;
+            int gCompSegW = (gAvailW - gap) / 2;
+            if (showGameComp) gDivs.Add(r5aY - (int)(8 * dpiScale));
+            if (chkAutoGameCompMode != null)
             {
-                chkAutoGameCustomAction.Location = new Point(cPad, (int)(221 * dpiScale));
-                chkAutoGameCustomAction.Size = new Size(secW, (int)(24 * dpiScale));
-                chkAutoGameCustomAction.Visible = showCustomOpt;
-                if (syncAct != null)
+                chkAutoGameCompMode.Location = new Point(cPad, r5aY);
+                chkAutoGameCompMode.Size = new Size(lblW, segH);
+                chkAutoGameCompMode.Visible = showGameComp;
+                if (showGameComp && !isUserSizingDrag) toolTipTop.SetToolTip(chkAutoGameCompMode, "进入全屏游戏时自动切换 20K 竞技模式，切回桌面后恢复默认");
+            }
+            if (btnGameCompOff != null)
+            {
+                btnGameCompOff.Location = new Point(gStartX, r5aY);
+                btnGameCompOff.Size = new Size(gCompSegW, segH);
+                btnGameCompOff.Enabled = autoGameCompModeEnabled;
+                btnGameCompOff.Visible = showGameComp;
+            }
+            if (btnGameCompOn != null)
+            {
+                btnGameCompOn.Location = new Point(gStartX + gCompSegW + gap, r5aY);
+                btnGameCompOn.Size = new Size(gAvailW - gCompSegW - gap, segH);
+                btnGameCompOn.Enabled = autoGameCompModeEnabled;
+                btnGameCompOn.Visible = showGameComp;
+            }
+            if (supportsCompMode) gameExtraOffset += gRowStep;
+
+            // Row 5 in cardGameOpt (仅支持 Hyper Mode 的设备显示): Hyper Mode 联动
+            int r5bY = (int)(190 * dpiScale) + gameExtraOffset;
+            bool showGameHyper = showExpanded && supportsHyperMode;
+            int gHyperSegW = (gAvailW - gap) / 2;
+            if (showGameHyper) gDivs.Add(r5bY - (int)(8 * dpiScale));
+            if (chkAutoGameHyperMode != null)
+            {
+                chkAutoGameHyperMode.Location = new Point(cPad, r5bY);
+                chkAutoGameHyperMode.Size = new Size(lblW, segH);
+                chkAutoGameHyperMode.Visible = showGameHyper;
+                if (showGameHyper && !isUserSizingDrag) toolTipTop.SetToolTip(chkAutoGameHyperMode, "进入全屏游戏时自动切换 Hyper Mode，切回桌面后恢复默认");
+            }
+            if (btnGameHyperOff != null)
+            {
+                btnGameHyperOff.Location = new Point(gStartX, r5bY);
+                btnGameHyperOff.Size = new Size(gHyperSegW, segH);
+                btnGameHyperOff.Enabled = autoGameHyperModeEnabled;
+                btnGameHyperOff.Visible = showGameHyper;
+            }
+            if (btnGameHyperOn != null)
+            {
+                btnGameHyperOn.Location = new Point(gStartX + gHyperSegW + gap, r5bY);
+                btnGameHyperOn.Size = new Size(gAvailW - gHyperSegW - gap, segH);
+                btnGameHyperOn.Enabled = autoGameHyperModeEnabled;
+                btnGameHyperOn.Visible = showGameHyper;
+            }
+            if (supportsHyperMode) gameExtraOffset += gRowStep;
+
+            // Row 5 in cardGameOpt (仅支持 Speed Click 的设备显示): Speed Click 双按键独立目标开关
+            int r5sY = (int)(190 * dpiScale) + gameExtraOffset;
+            bool showGameSpeed = showExpanded && supportsSpeedClick;
+            if (showGameSpeed) gDivs.Add(r5sY - (int)(8 * dpiScale));
+            if (chkAutoGameSpeedClick != null)
+            {
+                chkAutoGameSpeedClick.Location = new Point(cPad, r5sY);
+                chkAutoGameSpeedClick.Size = new Size(lblW, segH);
+                chkAutoGameSpeedClick.Visible = showGameSpeed;
+                if (showGameSpeed && !isUserSizingDrag) toolTipTop.SetToolTip(chkAutoGameSpeedClick, "进入全屏游戏时自动应用左键/右键 Speed Click 状态，切回桌面后恢复默认");
+            }
+            int gScGap = (int)(16 * dpiScale);
+            int gScSwW = Math.Min((int)(142 * dpiScale), Math.Max((int)(96 * dpiScale), (gAvailW - gScGap) / 2));
+            int gScRightEdge = cPad + gSecW;
+            if (chkGameSpeedClickSlot2 != null)
+            {
+                chkGameSpeedClickSlot2.Location = new Point(gScRightEdge - gScSwW, r5sY);
+                chkGameSpeedClickSlot2.Size = new Size(gScSwW, segH);
+                chkGameSpeedClickSlot2.Enabled = autoGameSpeedClickEnabled;
+                chkGameSpeedClickSlot2.Visible = showGameSpeed;
+            }
+            if (chkGameSpeedClickSlot1 != null)
+            {
+                chkGameSpeedClickSlot1.Location = new Point(gScRightEdge - gScSwW * 2 - gScGap, r5sY);
+                chkGameSpeedClickSlot1.Size = new Size(gScSwW, segH);
+                chkGameSpeedClickSlot1.Enabled = autoGameSpeedClickEnabled;
+                chkGameSpeedClickSlot1.Visible = showGameSpeed;
+            }
+            if (supportsSpeedClick) gameExtraOffset += gRowStep;
+
+            // Row 6 in cardGameOpt (仅支持 LOD 的设备显示): LOD 联动
+            int r5cY = (int)(190 * dpiScale) + gameExtraOffset;
+            bool showGameLod = showExpanded && supportsLod;
+            if (showGameLod) gDivs.Add(r5cY - (int)(8 * dpiScale));
+            if (chkAutoGameLod != null)
+            {
+                chkAutoGameLod.Location = new Point(cPad, r5cY);
+                chkAutoGameLod.Size = new Size(lblW, segH);
+                chkAutoGameLod.Visible = showGameLod;
+                if (showGameLod && !isUserSizingDrag) toolTipTop.SetToolTip(chkAutoGameLod, "进入全屏游戏时自动切换静默高度 (LOD)，切回桌面后恢复默认");
+            }
+            if (btnGameLodOptions != null)
+            {
+                int gLodCount = (showGameLod && lodOptionValues != null) ? Math.Min(btnGameLodOptions.Length, lodOptionValues.Length) : 0;
+                int gLodSegW = (gLodCount > 0) ? ((gAvailW - (gLodCount - 1) * gap) / gLodCount) : gAvailW;
+                for (int i = 0; i < btnGameLodOptions.Length; i++)
                 {
-                    chkAutoGameCustomAction.Text = FormatGameOptSyncLabel(syncAct);
-                    string inactiveLabel = !string.IsNullOrEmpty(syncAct.InactiveText) ? syncAct.InactiveText : "默认模式";
-                    string activeLabel = !string.IsNullOrEmpty(syncAct.ActiveText) ? syncAct.ActiveText : (syncAct.Title ?? "竞技模式");
-                    if (!isUserSizingDrag) toolTipTop.SetToolTip(chkAutoGameCustomAction,
-                        string.Format("进入全屏游戏时自动开启 {0}，切回桌面或退出游戏后自动恢复{1}", activeLabel, inactiveLabel));
+                    if (btnGameLodOptions[i] != null)
+                    {
+                        if (i < gLodCount)
+                        {
+                            int lv = lodOptionValues[i];
+                            btnGameLodOptions[i].Text = MouseBatteryInfo.FormatLodTenthsMm(lv);
+                            btnGameLodOptions[i].Location = new Point(gStartX + i * (gLodSegW + gap), r5cY);
+                            btnGameLodOptions[i].Size = new Size(gLodSegW, segH);
+                            btnGameLodOptions[i].Enabled = autoGameLodEnabled;
+                            btnGameLodOptions[i].Visible = true;
+                        }
+                        else
+                        {
+                            btnGameLodOptions[i].Visible = false;
+                        }
+                    }
                 }
             }
+            if (supportsLod) gameExtraOffset += gRowStep;
 
-            // Row 6: 切换提醒方式 (非联动鼠标 Y=221，含联动开关时顺延至 Y=249)
-            int r6Y = showCustomOpt ? (int)(249 * dpiScale) : (int)(221 * dpiScale);
+            // Row 6 in cardGameOpt: 切换提醒方式
+            int r6Y = (int)(190 * dpiScale) + gameExtraOffset;
+            if (showExpanded) gDivs.Add(r6Y - (int)(8 * dpiScale));
             if (lblNotifyModeTitle != null)
             {
                 lblNotifyModeTitle.TextAlign = ContentAlignment.MiddleLeft;
                 lblNotifyModeTitle.Location = new Point(cPad, r6Y);
-                lblNotifyModeTitle.Size = new Size(lblW, (int)(22 * dpiScale));
+                lblNotifyModeTitle.Size = new Size(lblW, (int)(24 * dpiScale));
                 lblNotifyModeTitle.Visible = showExpanded;
             }
             int notifStartX = cPad + lblW;
-            int notifW = (secW - lblW) / 3;
+            int notifW = (gSecW - lblW) / 3;
             if (chkNotifyOsd != null)
             {
                 chkNotifyOsd.Location = new Point(notifStartX, r6Y);
-                chkNotifyOsd.Size = new Size(notifW, (int)(22 * dpiScale));
+                chkNotifyOsd.Size = new Size(notifW, (int)(24 * dpiScale));
                 chkNotifyOsd.Visible = showExpanded;
             }
             if (chkNotifyToast != null)
             {
                 chkNotifyToast.Location = new Point(notifStartX + notifW, r6Y);
-                chkNotifyToast.Size = new Size(notifW, (int)(22 * dpiScale));
+                chkNotifyToast.Size = new Size(notifW, (int)(24 * dpiScale));
                 chkNotifyToast.Visible = showExpanded;
             }
             if (chkNotifySound != null)
             {
                 chkNotifySound.Location = new Point(notifStartX + notifW * 2, r6Y);
-                chkNotifySound.Size = new Size(notifW, (int)(22 * dpiScale));
+                chkNotifySound.Size = new Size(notifW, (int)(24 * dpiScale));
                 chkNotifySound.Visible = showExpanded;
+            }
+
+            cardGameOpt.Height = (int)(GetGameOptCardBaseHeightForCurrentDevice() * dpiScale);
+            cardGameOpt.DividerYPositions = gDivs.ToArray();
+            cardGameOpt.Invalidate();
+            if (openMouseSidebar != null)
+            {
+                openMouseSidebar.ShowGameActiveDot = showExpanded;
+            }
+            if (hyperTabBar != null)
+            {
+                hyperTabBar.ShowGameActiveDot = showExpanded;
             }
         }
 
@@ -1731,49 +2403,463 @@ namespace RazerBatteryTray
 
         private void AdjustPerformanceCardHeight(int newCard2H)
         {
-            if (cardPerformance == null || cardSettings == null || btnRefresh == null || btnHideToTray == null) return;
-            if (cardPerformance.Height == newCard2H) return;
+            if (cardPerformance == null || btnRefresh == null || btnHideToTray == null) return;
+            if (cardPerformance.Height != newCard2H)
+            {
+                cardPerformance.Height = newCard2H;
+            }
+            LayoutActiveTabAndFooter();
+        }
 
-            int oldCard3Y = cardSettings.Top;
-            int oldBtnBottom = btnRefresh.Bottom;
+        internal void SelectMainTab(int tabIndex)
+        {
+            if (tabIndex < 0 || tabIndex > 2) tabIndex = 0;
+            activeMainTab = tabIndex;
+            if (openMouseSidebar != null) openMouseSidebar.ActiveNavIndex = tabIndex;
+            if (hyperTabBar != null) hyperTabBar.SetSelectedIndexSilent(tabIndex);
+
+            bool isDevPage = (tabIndex == 0);
+            bool isGamesPage = (tabIndex == 1);
+            bool isSettingsPage = (tabIndex == 2);
+
+            if (lblBreadcrumb != null) lblBreadcrumb.Visible = isDevPage;
+            if (lblDeviceName != null) lblDeviceName.Visible = isDevPage;
+            if (pillStatus != null) pillStatus.Visible = isDevPage;
+            if (badgePrimary != null) badgePrimary.Visible = isDevPage && selectedDevice != null && selectedDevice.IsPrimary;
+            if (btnPersonalize != null) btnPersonalize.Visible = isDevPage;
+            if (openMouseTabWell != null) openMouseTabWell.Visible = isDevPage;
+
+            if (lblPageTitle != null)
+            {
+                lblPageTitle.Visible = !isDevPage;
+                if (isGamesPage) lblPageTitle.Text = "游戏联动";
+                else if (isSettingsPage) lblPageTitle.Text = "界面设置";
+            }
+            if (lblPageSub != null)
+            {
+                lblPageSub.Visible = !isDevPage;
+                if (isGamesPage) lblPageSub.Text = "进入全屏游戏自动切换配置，切回桌面自动恢复默认档位";
+                else if (isSettingsPage) lblPageSub.Text = "切换 Mono / OLED / Light 主题，调整托盘样式、刷新频率与系统行为";
+            }
+
+            if (cardGameOpt != null) cardGameOpt.Visible = isGamesPage;
+            if (cardThemeSettings != null) cardThemeSettings.Visible = isSettingsPage;
+            if (cardSettings != null) cardSettings.Visible = isSettingsPage;
+
+            if (isDevPage)
+            {
+                ApplyDeviceSubTabVisibility();
+                UpdateOpenMouseHeroData();
+            }
+            else
+            {
+                if (openMouseSetupHero != null) openMouseSetupHero.Visible = false;
+                if (cardBattery != null) cardBattery.Visible = false;
+                if (cardPerformance != null) cardPerformance.Visible = false;
+            }
+
+            if (isGamesPage)
+            {
+                RelayoutPerformanceControls();
+                SetGameRateControlsVisibility(IsAutoGameOptExpandedForSelectedDevice());
+                UpdatePollingRateDisplayStates();
+            }
+            else if (isSettingsPage)
+            {
+                UpdateZoomPresetButtonSelection();
+                if (openMouseThemePicker != null) openMouseThemePicker.Invalidate();
+            }
+
+            LayoutActiveTabAndFooter();
+            this.Invalidate(true);
+        }
+
+        internal void SelectDeviceSubTab(int subIdx)
+        {
+            if (subIdx < 0 || subIdx > 1) subIdx = 0;
+            deviceSubTab = subIdx;
+            if (openMouseTabWell != null) openMouseTabWell.SetSelectedIndexSilent(subIdx);
+            if (activeMainTab != 0)
+            {
+                SelectMainTab(0);
+                return;
+            }
+            ApplyDeviceSubTabVisibility();
+            if (deviceSubTab == 0)
+            {
+                UpdateOpenMouseHeroData();
+            }
+            else
+            {
+                RelayoutPerformanceControls();
+                RelayoutActiveDevicePerformanceControls();
+                UpdatePollingRateDisplayStates();
+            }
+            LayoutActiveTabAndFooter();
+            this.Invalidate(true);
+        }
+
+        private void ApplyDeviceSubTabVisibility()
+        {
+            if (activeMainTab != 0) return;
+            bool isMouse = (selectedDevice == null || selectedDevice.Category == DeviceCategory.Mouse);
+            if (deviceSubTab == 0)
+            {
+                if (openMouseSetupHero != null) openMouseSetupHero.Visible = isMouse;
+                if (cardBattery != null) cardBattery.Visible = true;
+                if (cardPerformance != null) cardPerformance.Visible = !isMouse;
+            }
+            else
+            {
+                if (openMouseSetupHero != null) openMouseSetupHero.Visible = false;
+                if (cardBattery != null) cardBattery.Visible = false;
+                if (cardPerformance != null) cardPerformance.Visible = true;
+            }
+        }
+
+        public void ToggleSidebarCollapsed()
+        {
+            sidebarCollapsed = !sidebarCollapsed;
+            if (openMouseSidebar != null) openMouseSidebar.Collapsed = sidebarCollapsed;
+            ApplyDpiScaleToControls();
+        }
+
+        private void LayoutActiveTabAndFooter()
+        {
+            if (btnRefresh == null || btnHideToTray == null) return;
 
             this.SuspendLayout();
             try
             {
-                cardPerformance.Height = newCard2H;
-                int padX = (int)(18 * dpiScale);
-                int baseW = (int)(486 * dpiScale);
-                int cardW = baseW - (padX * 2);
+                int baseW = (int)(880 * dpiScale);
+                int baseH = (int)(580 * dpiScale);
+                int sideW = (int)((sidebarCollapsed ? 60 : 214) * dpiScale);
+                int padX = (int)(24 * dpiScale);
+                int workX = sideW + padX;
+                int cardW = baseW - sideW - (padX * 2);
 
-                int card3Y = cardPerformance.Bottom + (int)(12 * dpiScale);
-                cardSettings.Location = new Point(padX, card3Y);
+                if (openMouseSidebar != null)
+                {
+                    openMouseSidebar.Location = new Point(0, 0);
+                    openMouseSidebar.Size = new Size(sideW, baseH);
+                }
 
-                int card4Y = cardSettings.Bottom + (int)(14 * dpiScale);
-                int btnH = (int)(38 * dpiScale);
-                int btnGap = (int)(14 * dpiScale);
-                int btnW = (cardW - btnGap) / 2;
+                // Header right actions stay docked cleanly at top-right of workspace
+                int actBtnH = (int)(30 * dpiScale);
+                int actGap = (int)(8 * dpiScale);
+                int trayBtnW = (int)(58 * dpiScale);
+                int refBtnW = (int)(86 * dpiScale);
+                int persBtnW = (int)(76 * dpiScale);
+                int actY = (int)((activeMainTab == 0 ? 30 : 24) * dpiScale);
 
-                btnRefresh.Location = new Point(padX, card4Y);
-                btnHideToTray.Location = new Point(padX + btnW + btnGap, card4Y);
-                btnRefresh.Size = new Size(btnW, btnH);
-                btnHideToTray.Size = new Size(btnW, btnH);
+                btnHideToTray.Size = new Size(trayBtnW, actBtnH);
+                btnHideToTray.Location = new Point(workX + cardW - trayBtnW, actY);
+                btnRefresh.Size = new Size(refBtnW, actBtnH);
+                btnRefresh.Location = new Point(btnHideToTray.Left - refBtnW - actGap, actY);
+                if (btnPersonalize != null)
+                {
+                    btnPersonalize.Size = new Size(persBtnW, actBtnH);
+                    btnPersonalize.Location = new Point(btnRefresh.Left - persBtnW - actGap, actY);
+                }
 
-                int clientH = card4Y + btnH + (int)(16 * dpiScale);
-                UpdateMainFormClientSize(baseW, clientH);
+                if (activeMainTab == 0)
+                {
+                    int contentY = (int)(146 * dpiScale);
+                    bool isMouse = (selectedDevice == null || selectedDevice.Category == DeviceCategory.Mouse);
+                    if (deviceSubTab == 0)
+                    {
+                        if (isMouse)
+                        {
+                            if (openMouseSetupHero != null)
+                            {
+                                openMouseSetupHero.Location = new Point(workX, contentY);
+                                openMouseSetupHero.Size = new Size(cardW, (int)(188 * dpiScale));
+                            }
+                            if (cardBattery != null)
+                            {
+                                cardBattery.Location = new Point(workX, contentY + (int)(202 * dpiScale));
+                                cardBattery.Size = new Size(cardW, (int)(146 * dpiScale));
+                            }
+                        }
+                        else
+                        {
+                            if (cardBattery != null)
+                            {
+                                cardBattery.Location = new Point(workX, contentY);
+                                cardBattery.Size = new Size(cardW, (int)(136 * dpiScale));
+                            }
+                            if (cardPerformance != null)
+                            {
+                                cardPerformance.Location = new Point(workX, contentY + (int)(148 * dpiScale));
+                                cardPerformance.Width = cardW;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (cardPerformance != null)
+                        {
+                            cardPerformance.Location = new Point(workX, contentY);
+                            cardPerformance.Width = cardW;
+                        }
+                    }
+                }
+                else if (activeMainTab == 1 && cardGameOpt != null)
+                {
+                    cardGameOpt.Location = new Point(workX, (int)(82 * dpiScale));
+                    cardGameOpt.Width = cardW;
+                    cardGameOpt.Height = (int)(GetGameOptCardBaseHeightForCurrentDevice() * dpiScale);
+                }
+
+                UpdateMainFormClientSize(baseW, baseH);
             }
             finally
             {
                 this.ResumeLayout(false);
             }
+        }
 
-            int minY = Math.Min(oldCard3Y, cardSettings.Top);
-            int maxY = Math.Max(oldBtnBottom, btnRefresh.Bottom);
-            int spanH = maxY - minY + (int)(16 * dpiScale);
-            if (spanH > 0)
+        public void ToggleUiThemeMode()
+        {
+            SetUiTheme(UiTheme.GetNextTheme(UiTheme.CurrentTheme));
+        }
+
+        public void SetUiTheme(UiThemeKind kind)
+        {
+            UiTheme.SetTheme(kind, !IsConfigSaveDisabledForTesting());
+            ApplyUiTheme();
+        }
+
+        public void SetUiThemeLightMode(bool light)
+        {
+            SetUiTheme(light ? UiThemeKind.Light : UiThemeKind.Mono);
+        }
+
+        internal void UpdateOpenMouseHeroData()
+        {
+            if (openMouseSetupHero == null) return;
+            var dev = selectedDevice;
+            if (dev == null)
             {
-                this.Invalidate(new Rectangle(0, minY, this.ClientSize.Width, spanH), true);
-                if (cardSettings != null) cardSettings.Invalidate();
+                openMouseSetupHero.SetData("未检测到设备",
+                    "DPI 灵敏度", "--", "DPI", "",
+                    "回报率", "--", "Hz", "",
+                    "电池电量", "--", "%", "未连接",
+                    "传感器", "--", "", "",
+                    new string[0], -1, false);
+                return;
             }
+
+            bool isMouse = (dev.Category == DeviceCategory.Mouse);
+            int activeStageIdx = -1;
+            int liveDpi = dev.Dpi;
+            string[] stageChips = new string[0];
+
+            if (isMouse && dpiStageList != null && dpiStageList.Count > 0)
+            {
+                int stageCount = Math.Min(6, dpiStageList.Count);
+                stageChips = new string[stageCount];
+                for (int i = 0; i < stageCount; i++)
+                {
+                    int vx = dpiStageList[i];
+                    int vy = (dev.DpiStagesY != null && dev.DpiStagesY.Length > i) ? dev.DpiStagesY[i] : vx;
+                    stageChips[i] = (dev.IsXyIndependent && vx != vy) ? (vx + "×" + vy) : vx.ToString();
+                }
+                int curStage = (dev.DpiStage > 0) ? dev.DpiStage : ((desktopDpiStage > 0) ? desktopDpiStage : 1);
+                activeStageIdx = Math.Max(0, Math.Min(stageCount - 1, curStage - 1));
+                if (liveDpi <= 0) liveDpi = dpiStageList[activeStageIdx];
+            }
+
+            string dpiVal = (liveDpi > 0) ? liveDpi.ToString("N0") : "--";
+            string dpiSub = (stageChips.Length > 0 && activeStageIdx >= 0)
+                ? string.Format("第 {0} / {1} 档", activeStageIdx + 1, stageChips.Length)
+                : (isMouse ? "实时读取" : "不适用");
+
+            int liveHz = (isGamingActive && autoGameRateEnabled && inGameRuntimePollingRate > 0)
+                ? inGameRuntimePollingRate
+                : (dev.PollingRate > 0 ? dev.PollingRate : desktopPollingRate);
+            int maxHz = 0;
+            if (dev.SupportedPollingRates != null)
+            {
+                for (int i = 0; i < dev.SupportedPollingRates.Length; i++)
+                {
+                    if (dev.SupportedPollingRates[i] > maxHz) maxHz = dev.SupportedPollingRates[i];
+                }
+            }
+            string hzVal = (liveHz > 0) ? liveHz.ToString("N0") : "--";
+            string hzSub = (maxHz > 0) ? ("最高 " + maxHz.ToString("N0") + " Hz") : "USB / 2.4G";
+
+            string batVal = (dev.BatteryPercent >= 0) ? dev.BatteryPercent.ToString() : "--";
+            string batSub = !dev.IsConnected ? "已离线"
+                : (dev.IsSleeping ? "休眠中"
+                : (dev.IsCharging ? "正在充电"
+                : (!string.IsNullOrEmpty(dev.Transport) ? dev.Transport : "无线连接")));
+
+            bool suppHyper = IsDeviceSupportingHyperMode(dev);
+            bool suppLod = IsDeviceSupportingLod(dev);
+            string s4Lbl = (suppHyper && suppLod) ? "Hyper / LOD" : (suppHyper ? "Hyper Mode" : (suppLod ? "LOD" : "连接方式"));
+            string s4Val;
+            string s4Sub;
+            if (suppHyper || suppLod)
+            {
+                bool hyperOn = (isGamingActive && autoGameHyperModeEnabled && inGameRuntimeHyperMode.HasValue)
+                    ? inGameRuntimeHyperMode.Value
+                    : dev.HyperMode;
+                int lodT = (isGamingActive && autoGameLodEnabled && inGameRuntimeLodTenthsMm > 0)
+                    ? inGameRuntimeLodTenthsMm
+                    : (dev.LodTenthsMm > 0 ? dev.LodTenthsMm : desktopLodTenthsMm);
+                s4Val = suppHyper ? (hyperOn ? "开启" : "关闭") : MouseBatteryInfo.FormatLodTenthsMm(lodT);
+                s4Sub = (suppHyper && suppLod) ? ("LOD " + MouseBatteryInfo.FormatLodTenthsMm(lodT)) : (suppHyper ? "传感器模式" : "静默高度");
+            }
+            else
+            {
+                s4Val = !string.IsNullOrEmpty(dev.Transport) ? dev.Transport : "在线";
+                s4Sub = dev.Brand ?? "";
+            }
+
+            string meta = !dev.IsConnected ? "离线记忆"
+                : (isGamingActive ? ("游戏联动生效" + (!string.IsNullOrEmpty(inGameActiveGameTitle) ? (" · " + inGameActiveGameTitle) : ""))
+                : "实时硬件同步");
+
+            openMouseSetupHero.SetData(meta,
+                "DPI 灵敏度", dpiVal, "DPI", dpiSub,
+                "回报率", hzVal, "Hz", hzSub,
+                "电池电量", batVal, "%", batSub,
+                s4Lbl, s4Val, "", s4Sub,
+                stageChips, activeStageIdx, isMouse);
+        }
+
+        internal void ApplyUiTheme()
+        {
+            this.BackColor = UiTheme.Bg;
+            this.ForeColor = UiTheme.Text;
+            if (this.IsHandleCreated)
+            {
+                ModernThemeHelper.ApplyModernWin11Theme(this.Handle, UiTheme.IsLightMode);
+            }
+
+            if (openMouseSidebar != null) openMouseSidebar.Invalidate();
+            if (openMouseTabWell != null) openMouseTabWell.Invalidate();
+            if (openMouseSetupHero != null) openMouseSetupHero.Invalidate();
+            if (openMouseThemePicker != null) openMouseThemePicker.Invalidate();
+
+            if (lblBreadcrumb != null) lblBreadcrumb.ForeColor = UiTheme.Faint;
+            if (lblDeviceName != null) lblDeviceName.ForeColor = UiTheme.Text;
+            if (lblPageTitle != null) lblPageTitle.ForeColor = UiTheme.Text;
+            if (lblPageSub != null) lblPageSub.ForeColor = UiTheme.Faint;
+            if (lblBatteryCardTitle != null) lblBatteryCardTitle.ForeColor = UiTheme.Text;
+            if (lblBatteryCardHint != null) lblBatteryCardHint.ForeColor = UiTheme.Faint;
+            if (lblThemeCardTitle != null) lblThemeCardTitle.ForeColor = UiTheme.Text;
+            if (lblThemeCardSub != null) lblThemeCardSub.ForeColor = UiTheme.Faint;
+
+            RoundedCard[] cards = new RoundedCard[] { cardBattery, cardPerformance, cardGameOpt, cardThemeSettings, cardSettings };
+            for (int i = 0; i < cards.Length; i++)
+            {
+                if (cards[i] != null)
+                {
+                    cards[i].CardColor = UiTheme.Surface;
+                    cards[i].BorderColor = UiTheme.Border;
+                    cards[i].Invalidate();
+                }
+            }
+
+            if (lblUpdateTime != null) lblUpdateTime.ForeColor = UiTheme.Faint;
+            if (barBattery != null) { barBattery.TrackColor = UiTheme.Well; barBattery.Invalidate(); }
+
+            Color effAccent = UiTheme.ResolveEffectiveAccent(selectedDevice);
+
+            if (lblBatteryBig != null)
+            {
+                if (selectedDevice != null && selectedDevice.IsConnected)
+                {
+                    Color bCol = effAccent;
+                    if (IsEffectiveLowBatteryUiColorEnabled() && selectedDevice.BatteryPercent >= 0 && selectedDevice.BatteryPercent <= 20 && !selectedDevice.IsCharging)
+                    {
+                        bCol = (selectedDevice.BatteryPercent > 10) ? UiTheme.Warn : UiTheme.Err;
+                    }
+                    lblBatteryBig.ForeColor = UiTheme.GetReadableTextAccent(bCol);
+                }
+                else
+                {
+                    lblBatteryBig.ForeColor = UiTheme.Muted;
+                }
+            }
+            if (pillStatus != null) pillStatus.Invalidate();
+            if (badgePrimary != null) badgePrimary.Invalidate();
+
+            if (lblPerfTitle != null) lblPerfTitle.ForeColor = UiTheme.Text;
+            if (lblDpiTitle != null) lblDpiTitle.ForeColor = UiTheme.Muted;
+            if (lblRateTitle != null) lblRateTitle.ForeColor = UiTheme.Muted;
+            if (lblCompModeTitle != null) lblCompModeTitle.ForeColor = UiTheme.Muted;
+            if (lblLodTitle != null) lblLodTitle.ForeColor = UiTheme.Muted;
+            if (lblHyperModeTitle != null) lblHyperModeTitle.ForeColor = UiTheme.Text;
+            if (lblHyperModeSub != null) lblHyperModeSub.ForeColor = UiTheme.Faint;
+            if (lblSpeedClickTitle != null) lblSpeedClickTitle.ForeColor = UiTheme.Text;
+            if (lblSpeedClickSub != null) lblSpeedClickSub.ForeColor = UiTheme.Faint;
+            if (lblNuphyBrightTitle != null) lblNuphyBrightTitle.ForeColor = UiTheme.Muted;
+
+            ModernButton[] gearBtns = new ModernButton[] { btnDpiManage, btnRateManage };
+            for (int i = 0; i < gearBtns.Length; i++)
+            {
+                if (gearBtns[i] != null)
+                {
+                    gearBtns[i].NormalColor = UiTheme.Surface2;
+                    gearBtns[i].HoverColor = UiTheme.Surface3;
+                    gearBtns[i].PressedColor = UiTheme.Border;
+                    gearBtns[i].BorderColor = UiTheme.Border;
+                    gearBtns[i].ForeColor = UiTheme.Muted;
+                    gearBtns[i].Invalidate();
+                }
+            }
+
+            if (lblGameOptTitle != null) lblGameOptTitle.ForeColor = UiTheme.Text;
+            if (lblGameOptSub != null) lblGameOptSub.ForeColor = UiTheme.Muted;
+            if (lblGameOptEmpty != null) lblGameOptEmpty.ForeColor = UiTheme.Muted;
+            if (lblNotifyModeTitle != null) lblNotifyModeTitle.ForeColor = UiTheme.Muted;
+
+            if (btnManageGames != null)
+            {
+                btnManageGames.NormalColor = UiTheme.Surface2;
+                btnManageGames.HoverColor = UiTheme.Surface3;
+                btnManageGames.PressedColor = UiTheme.Border;
+                btnManageGames.BorderColor = UiTheme.BorderStrong;
+                btnManageGames.Invalidate();
+            }
+
+            if (lblSettingsTitle != null) lblSettingsTitle.ForeColor = UiTheme.Text;
+            if (lblStyleTitle != null) lblStyleTitle.ForeColor = UiTheme.Muted;
+            if (lblIntervalTitle != null) lblIntervalTitle.ForeColor = UiTheme.Muted;
+            if (lblOsdStyleTitle != null) lblOsdStyleTitle.ForeColor = UiTheme.Muted;
+            if (lblZoomTitle != null) lblZoomTitle.ForeColor = UiTheme.Muted;
+            if (btnThemeDark != null) btnThemeDark.Selected = !UiTheme.IsLightMode;
+            if (btnThemeLight != null) btnThemeLight.Selected = UiTheme.IsLightMode;
+
+            ModernButton[] secBtns = new ModernButton[] { btnPersonalize, btnHideToTray };
+            for (int i = 0; i < secBtns.Length; i++)
+            {
+                if (secBtns[i] != null)
+                {
+                    secBtns[i].NormalColor = UiTheme.Surface;
+                    secBtns[i].HoverColor = UiTheme.Surface2;
+                    secBtns[i].PressedColor = UiTheme.Surface3;
+                    secBtns[i].BorderColor = UiTheme.BorderStrong;
+                    secBtns[i].TextColor = UiTheme.Text;
+                    secBtns[i].ForeColor = UiTheme.Text;
+                    secBtns[i].Invalidate();
+                }
+            }
+
+            if (contextMenu != null)
+            {
+                contextMenu.BackColor = UiTheme.Surface;
+                contextMenu.ForeColor = UiTheme.Text;
+                contextMenu.Invalidate(true);
+            }
+
+            ApplyAccentThemeColor(effAccent);
+            UpdatePollingRateDisplayStates();
+            UpdateOpenMouseHeroData();
+            this.Invalidate(true);
         }
 
         private void UpdateGameRateButtonSelection(int hz)
@@ -1863,25 +2949,25 @@ namespace RazerBatteryTray
 
             bool isAutoRateSupportedMouse = IsSelectedDeviceSupportingAutoGameRate();
 
-            // 1. 标题文字保持恒定简洁，不加点也不改色（复选框与按钮颜色已清晰呈现当前生效状态）
+            // 1. 标题文字保持恒定简洁，适配当前深色/浅色 Zinc 主题
             if (lblRateTitle != null)
             {
                 lblRateTitle.Text = "常规回报率";
-                lblRateTitle.ForeColor = Color.FromArgb(160, 168, 185);
+                lblRateTitle.ForeColor = UiTheme.Muted;
             }
             if (lblDpiTitle != null)
             {
                 lblDpiTitle.Text = "DPI 档位";
-                lblDpiTitle.ForeColor = Color.FromArgb(160, 168, 185);
+                lblDpiTitle.ForeColor = UiTheme.Muted;
             }
             if (chkAutoGameRate != null)
             {
-                chkAutoGameRate.Text = "电竞回报率";
+                chkAutoGameRate.Text = "回报率";
                 chkAutoGameRate.ForeColor = Color.Empty;
             }
             if (chkAutoGameDpi != null)
             {
-                chkAutoGameDpi.Text = "电竞 DPI";
+                chkAutoGameDpi.Text = "DPI";
                 chkAutoGameDpi.ForeColor = Color.Empty;
             }
 
@@ -1938,10 +3024,35 @@ namespace RazerBatteryTray
             }
 
             bool isDiffXy = (selectedDevice != null && selectedDevice.IsXyIndependent && currentActiveDpiY > 0 && currentActiveDpiY != currentActiveDpi);
+            bool supportsCompMode = IsSelectedDeviceSupportingCompetitiveMode();
+            bool supportsHyperMode = IsSelectedDeviceSupportingHyperMode();
+            bool supportsSpeedClick = IsSelectedDeviceSupportingSpeedClick();
+            bool supportsLod = IsSelectedDeviceSupportingLod();
+            bool effectiveDesktopComp = (selectedDevice != null) ? selectedDevice.CompetitiveMode : desktopCompetitiveMode;
+            bool effectiveGameComp = inGameRuntimeCompetitiveMode.HasValue ? inGameRuntimeCompetitiveMode.Value : gameCompetitiveMode;
+            bool currentActiveComp = (isGamingActive && autoGameCompModeEnabled) ? effectiveGameComp : effectiveDesktopComp;
+            bool desktopHighlightComp = (isGamingActive && autoGameCompModeEnabled) ? desktopCompetitiveMode : effectiveDesktopComp;
+            bool effectiveDesktopHyper = (selectedDevice != null) ? selectedDevice.HyperMode : desktopHyperMode;
+            bool effectiveGameHyper = inGameRuntimeHyperMode.HasValue ? inGameRuntimeHyperMode.Value : gameHyperMode;
+            bool currentActiveHyper = (isGamingActive && autoGameHyperModeEnabled) ? effectiveGameHyper : effectiveDesktopHyper;
+            bool desktopHighlightHyper = (isGamingActive && autoGameHyperModeEnabled) ? desktopHyperMode : effectiveDesktopHyper;
+            bool effectiveDesktopSc1 = (selectedDevice != null) ? selectedDevice.SpeedClickSlot1 : desktopSpeedClickSlot1;
+            bool effectiveDesktopSc2 = (selectedDevice != null) ? selectedDevice.SpeedClickSlot2 : desktopSpeedClickSlot2;
+            bool desktopHighlightSc1 = (isGamingActive && autoGameSpeedClickEnabled) ? desktopSpeedClickSlot1 : effectiveDesktopSc1;
+            bool desktopHighlightSc2 = (isGamingActive && autoGameSpeedClickEnabled) ? desktopSpeedClickSlot2 : effectiveDesktopSc2;
+            int effectiveDesktopLod = (selectedDevice != null && selectedDevice.LodTenthsMm > 0) ? selectedDevice.LodTenthsMm : desktopLodTenthsMm;
+            int effectiveGameLod = (inGameRuntimeLodTenthsMm > 0) ? inGameRuntimeLodTenthsMm : gameLodTenthsMm;
+            int currentActiveLod = (isGamingActive && autoGameLodEnabled) ? effectiveGameLod : effectiveDesktopLod;
+            int desktopHighlightLod = (isGamingActive && autoGameLodEnabled) ? desktopLodTenthsMm : effectiveDesktopLod;
 
             if (lblLiveRateBadge != null)
             {
-                bool showBadge = isAutoRateSupportedMouse && IsAnyAutoGameOptEnabledForDevice(selectedDevice);
+                bool showBadge = isAutoRateSupportedMouse && (
+                    autoGameRateEnabled || autoGameDpiEnabled ||
+                    (supportsCompMode && (autoGameCompModeEnabled || currentActiveComp)) ||
+                    (supportsHyperMode && (autoGameHyperModeEnabled || currentActiveHyper)) ||
+                    (supportsSpeedClick && autoGameSpeedClickEnabled) ||
+                    (supportsLod && autoGameLodEnabled));
                 lblLiveRateBadge.Visible = showBadge;
                 if (showBadge)
                 {
@@ -1956,6 +3067,14 @@ namespace RazerBatteryTray
                                 badgeText += isDiffXy
                                     ? (" · " + currentActiveDpi + "×" + currentActiveDpiY + " DPI")
                                     : (" · " + currentActiveDpi + " DPI");
+                            }
+                            if (supportsHyperMode && currentActiveHyper)
+                            {
+                                badgeText += " · Hyper";
+                            }
+                            else if (supportsCompMode && currentActiveComp)
+                            {
+                                badgeText += " · 竞技";
                             }
                         }
                         else
@@ -1980,6 +3099,14 @@ namespace RazerBatteryTray
                                 badgeText += " · " + currentActiveDpi + " DPI";
                             }
                         }
+                        if (supportsHyperMode && currentActiveHyper)
+                        {
+                            badgeText += " · Hyper";
+                        }
+                        if (supportsCompMode && currentActiveComp)
+                        {
+                            badgeText += " · 竞技";
+                        }
                         if (isGamingActive)
                         {
                             if (!string.IsNullOrEmpty(inGameActiveGameTitle))
@@ -1988,20 +3115,25 @@ namespace RazerBatteryTray
                             }
                             else
                             {
-                                badgeText += " (电竞)";
+                                badgeText += " (游戏)";
                             }
                         }
-                        lblLiveRateBadge.ForeColor = isGamingActive ? Color.FromArgb(0, 230, 118) : Color.FromArgb(180, 210, 240);
+                        lblLiveRateBadge.ForeColor = isGamingActive
+                            ? UiTheme.GetReadableTextAccent((selectedDevice != null) ? selectedDevice.BrandColor : UiTheme.Ok)
+                            : UiTheme.Muted;
                     }
                     lblLiveRateBadge.Text = badgeText;
                 }
             }
 
-            // 3. 回报率按钮分段高光联动：未使用时深绿预设 (IsPreset = true)，生效时亮绿激活 (IsPreset = false)
+            Color activeAccent = UiTheme.ResolveEffectiveAccent(selectedDevice);
+
+            // 3. 回报率按钮分段高光联动：未使用时暗色预设 (IsPreset = true)，生效时亮色激活 (IsPreset = false)
             for (int i = 0; i < btnRates.Length; i++)
             {
                 if (btnRates[i] != null && pollingRateValues != null && i < pollingRateValues.Length)
                 {
+                    btnRates[i].AccentColor = activeAccent;
                     bool isSel = (pollingRateValues[i] == desktopHighlightRate);
                     btnRates[i].Selected = isSel;
                     btnRates[i].IsPreset = (isSel && isGamingActive && autoGameRateEnabled);
@@ -2015,6 +3147,7 @@ namespace RazerBatteryTray
                 {
                     if (btnGameRates[i] != null && pollingRateValues != null && i < pollingRateValues.Length)
                     {
+                        btnGameRates[i].AccentColor = activeAccent;
                         bool isSel = (pollingRateValues[i] == targetGameRateHighlight);
                         btnGameRates[i].Selected = isSel;
                         btnGameRates[i].IsPreset = (isSel && !isGamingActive);
@@ -2023,7 +3156,7 @@ namespace RazerBatteryTray
                 }
             }
 
-            // 4. DPI 档位按钮分段高光联动：未使用时深绿预设 (IsPreset = true)，生效时亮绿激活 (IsPreset = false)
+            // 4. DPI 档位按钮分段高光联动
             int desktopHighlightStage = (isGamingActive && autoGameDpiEnabled)
                 ? (desktopDpiStage > 0 ? desktopDpiStage : effectiveDesktopStage)
                 : effectiveDesktopStage;
@@ -2033,6 +3166,7 @@ namespace RazerBatteryTray
                 {
                     if (btnDpiStages[i] != null && dpiStageList != null && i < dpiStageList.Count)
                     {
+                        btnDpiStages[i].AccentColor = activeAccent;
                         bool isCur = (i == (desktopHighlightStage - 1));
                         btnDpiStages[i].Selected = isCur;
                         btnDpiStages[i].IsPreset = (isCur && isGamingActive && autoGameDpiEnabled);
@@ -2050,6 +3184,7 @@ namespace RazerBatteryTray
                 {
                     if (btnGameDpiStages[i] != null && i < gameDpiStageCap)
                     {
+                        btnGameDpiStages[i].AccentColor = activeAccent;
                         bool isSel = ((i + 1) == targetGameStageHighlight);
                         btnGameDpiStages[i].Selected = isSel;
                         btnGameDpiStages[i].IsPreset = (isSel && !isGamingActive);
@@ -2057,16 +3192,183 @@ namespace RazerBatteryTray
                     }
                 }
             }
+
+            // 5. 竞技模式按钮高光（桌面态 vs 游戏态）
+            if (supportsCompMode)
+            {
+                Color accentCol = activeAccent;
+                if (btnCompModeOff != null)
+                {
+                    btnCompModeOff.AccentColor = accentCol;
+                    bool isSel = !desktopHighlightComp;
+                    btnCompModeOff.Selected = isSel;
+                    btnCompModeOff.IsPreset = (isSel && isGamingActive && autoGameCompModeEnabled);
+                }
+                if (btnCompModeOn != null)
+                {
+                    btnCompModeOn.AccentColor = accentCol;
+                    bool isSel = desktopHighlightComp;
+                    btnCompModeOn.Selected = isSel;
+                    btnCompModeOn.IsPreset = (isSel && isGamingActive && autoGameCompModeEnabled);
+                }
+                bool targetGameCompHighlight = isGamingActive ? effectiveGameComp : gameCompetitiveMode;
+                if (btnGameCompOff != null)
+                {
+                    btnGameCompOff.AccentColor = accentCol;
+                    bool isSel = !targetGameCompHighlight;
+                    btnGameCompOff.Selected = isSel;
+                    btnGameCompOff.IsPreset = (isSel && !isGamingActive);
+                    btnGameCompOff.Enabled = autoGameCompModeEnabled;
+                }
+                if (btnGameCompOn != null)
+                {
+                    btnGameCompOn.AccentColor = accentCol;
+                    bool isSel = targetGameCompHighlight;
+                    btnGameCompOn.Selected = isSel;
+                    btnGameCompOn.IsPreset = (isSel && !isGamingActive);
+                    btnGameCompOn.Enabled = autoGameCompModeEnabled;
+                }
+                if (competitiveModeMenuItem != null)
+                {
+                    competitiveModeMenuItem.Checked = currentActiveComp;
+                }
+            }
+
+            // 5b. Hyper Mode 开关与游戏联动状态同步
+            if (supportsHyperMode)
+            {
+                bool prevUpdating = isUpdatingUI;
+                isUpdatingUI = true;
+                try
+                {
+                    if (chkHyperMode != null)
+                    {
+                        chkHyperMode.AccentColor = activeAccent;
+                        chkHyperMode.Checked = desktopHighlightHyper;
+                    }
+                }
+                finally
+                {
+                    isUpdatingUI = prevUpdating;
+                }
+                bool targetGameHyperHighlight = isGamingActive ? effectiveGameHyper : gameHyperMode;
+                if (btnGameHyperOff != null)
+                {
+                    btnGameHyperOff.AccentColor = activeAccent;
+                    bool isSel = !targetGameHyperHighlight;
+                    btnGameHyperOff.Selected = isSel;
+                    btnGameHyperOff.IsPreset = (isSel && !isGamingActive);
+                    btnGameHyperOff.Enabled = autoGameHyperModeEnabled;
+                }
+                if (btnGameHyperOn != null)
+                {
+                    btnGameHyperOn.AccentColor = activeAccent;
+                    bool isSel = targetGameHyperHighlight;
+                    btnGameHyperOn.Selected = isSel;
+                    btnGameHyperOn.IsPreset = (isSel && !isGamingActive);
+                    btnGameHyperOn.Enabled = autoGameHyperModeEnabled;
+                }
+                if (hyperModeMenuItem != null)
+                {
+                    hyperModeMenuItem.Checked = currentActiveHyper;
+                }
+            }
+
+            // 5c. Speed Click 双独立开关与游戏联动状态同步
+            if (supportsSpeedClick)
+            {
+                bool targetGameSc1 = (isGamingActive && inGameRuntimeSpeedClickSlot1.HasValue) ? inGameRuntimeSpeedClickSlot1.Value : gameSpeedClickSlot1;
+                bool targetGameSc2 = (isGamingActive && inGameRuntimeSpeedClickSlot2.HasValue) ? inGameRuntimeSpeedClickSlot2.Value : gameSpeedClickSlot2;
+                bool prevUpdating = isUpdatingUI;
+                isUpdatingUI = true;
+                try
+                {
+                    if (chkSpeedClickSlot1 != null)
+                    {
+                        chkSpeedClickSlot1.AccentColor = activeAccent;
+                        chkSpeedClickSlot1.Checked = desktopHighlightSc1;
+                    }
+                    if (chkSpeedClickSlot2 != null)
+                    {
+                        chkSpeedClickSlot2.AccentColor = activeAccent;
+                        chkSpeedClickSlot2.Checked = desktopHighlightSc2;
+                    }
+                    if (chkGameSpeedClickSlot1 != null)
+                    {
+                        chkGameSpeedClickSlot1.AccentColor = activeAccent;
+                        chkGameSpeedClickSlot1.Checked = targetGameSc1;
+                        chkGameSpeedClickSlot1.Enabled = autoGameSpeedClickEnabled;
+                    }
+                    if (chkGameSpeedClickSlot2 != null)
+                    {
+                        chkGameSpeedClickSlot2.AccentColor = activeAccent;
+                        chkGameSpeedClickSlot2.Checked = targetGameSc2;
+                        chkGameSpeedClickSlot2.Enabled = autoGameSpeedClickEnabled;
+                    }
+                }
+                finally
+                {
+                    isUpdatingUI = prevUpdating;
+                }
+            }
+
+            // 6. 静默高度 (LOD) 按钮高光联动（桌面态 vs 游戏态）
+            if (supportsLod && lodOptionValues != null)
+            {
+                if (btnLodOptions != null)
+                {
+                    for (int i = 0; i < btnLodOptions.Length; i++)
+                    {
+                        if (btnLodOptions[i] != null && i < lodOptionValues.Length)
+                        {
+                            btnLodOptions[i].AccentColor = activeAccent;
+                            bool isSel = (lodOptionValues[i] == desktopHighlightLod);
+                            btnLodOptions[i].Selected = isSel;
+                            btnLodOptions[i].IsPreset = (isSel && isGamingActive && autoGameLodEnabled);
+                        }
+                    }
+                }
+                if (btnGameLodOptions != null)
+                {
+                    int targetGameLodHighlight = isGamingActive ? effectiveGameLod : gameLodTenthsMm;
+                    for (int i = 0; i < btnGameLodOptions.Length; i++)
+                    {
+                        if (btnGameLodOptions[i] != null && i < lodOptionValues.Length)
+                        {
+                            btnGameLodOptions[i].AccentColor = activeAccent;
+                            bool isSel = (lodOptionValues[i] == targetGameLodHighlight);
+                            btnGameLodOptions[i].Selected = isSel;
+                            btnGameLodOptions[i].IsPreset = (isSel && !isGamingActive);
+                            btnGameLodOptions[i].Enabled = autoGameLodEnabled;
+                        }
+                    }
+                }
+                if (lodMenu != null)
+                {
+                    foreach (ToolStripItem item in lodMenu.DropDownItems)
+                    {
+                        var mi = item as ToolStripMenuItem;
+                        if (mi != null && mi.Tag is int)
+                        {
+                            mi.Checked = ((int)mi.Tag == currentActiveLod);
+                        }
+                    }
+                }
+            }
+            UpdateOpenMouseHeroData();
         }
 
         private void SetGameRateControlsVisibility(bool visible)
         {
             bool supportsAutoGameRate = IsSelectedDeviceSupportingAutoGameRate();
+            bool supportsCompMode = IsSelectedDeviceSupportingCompetitiveMode();
+            bool supportsHyperMode = IsSelectedDeviceSupportingHyperMode();
+            bool supportsSpeedClick = IsSelectedDeviceSupportingSpeedClick();
+            bool supportsLod = IsSelectedDeviceSupportingLod();
 
-            // Row 4, 5, 5.5, 6 仅在卡片展开且功能开启时展示（两档高度，两档展示）
-            bool isOptExpanded = IsAnyAutoGameOptEnabledForDevice(selectedDevice);
+            // Row 4, 5, 5b, 6 仅在卡片展开且功能开启时展示
+            bool isOptExpanded = IsAutoGameOptExpandedForSelectedDevice();
             bool showExpanded = visible && supportsAutoGameRate && isOptExpanded;
-            var syncAct = HasGameOptSyncAction(selectedDevice) ? GetGameOptSyncAction(selectedDevice) : null;
 
             // Row 3: 总开关始终伴随支持设备展示；游戏管理按钮仅在展开时展示
             if (chkAutoGameOpt != null) chkAutoGameOpt.Visible = supportsAutoGameRate;
@@ -2106,13 +3408,57 @@ namespace RazerBatteryTray
                 }
             }
 
-            if (chkAutoGameCustomAction != null)
+            bool showGameComp = showExpanded && supportsCompMode;
+            if (chkAutoGameCompMode != null) chkAutoGameCompMode.Visible = showGameComp;
+            if (btnGameCompOff != null)
             {
-                chkAutoGameCustomAction.Visible = showExpanded && (syncAct != null);
-                chkAutoGameCustomAction.Checked = autoGameCustomActionEnabled;
-                if (syncAct != null)
+                btnGameCompOff.Visible = showGameComp;
+                btnGameCompOff.Enabled = autoGameCompModeEnabled;
+            }
+            if (btnGameCompOn != null)
+            {
+                btnGameCompOn.Visible = showGameComp;
+                btnGameCompOn.Enabled = autoGameCompModeEnabled;
+            }
+
+            bool showGameHyper = showExpanded && supportsHyperMode;
+            if (chkAutoGameHyperMode != null) chkAutoGameHyperMode.Visible = showGameHyper;
+            if (btnGameHyperOff != null)
+            {
+                btnGameHyperOff.Visible = showGameHyper;
+                btnGameHyperOff.Enabled = autoGameHyperModeEnabled;
+            }
+            if (btnGameHyperOn != null)
+            {
+                btnGameHyperOn.Visible = showGameHyper;
+                btnGameHyperOn.Enabled = autoGameHyperModeEnabled;
+            }
+
+            bool showGameSpeed = showExpanded && supportsSpeedClick;
+            if (chkAutoGameSpeedClick != null) chkAutoGameSpeedClick.Visible = showGameSpeed;
+            if (chkGameSpeedClickSlot1 != null)
+            {
+                chkGameSpeedClickSlot1.Visible = showGameSpeed;
+                chkGameSpeedClickSlot1.Enabled = autoGameSpeedClickEnabled;
+            }
+            if (chkGameSpeedClickSlot2 != null)
+            {
+                chkGameSpeedClickSlot2.Visible = showGameSpeed;
+                chkGameSpeedClickSlot2.Enabled = autoGameSpeedClickEnabled;
+            }
+
+            bool showGameLod = showExpanded && supportsLod;
+            if (chkAutoGameLod != null) chkAutoGameLod.Visible = showGameLod;
+            if (btnGameLodOptions != null)
+            {
+                int lCount = (showGameLod && lodOptionValues != null) ? Math.Min(btnGameLodOptions.Length, lodOptionValues.Length) : 0;
+                for (int i = 0; i < btnGameLodOptions.Length; i++)
                 {
-                    chkAutoGameCustomAction.Text = FormatGameOptSyncLabel(syncAct);
+                    if (btnGameLodOptions[i] != null)
+                    {
+                        btnGameLodOptions[i].Visible = showGameLod && (i < lCount);
+                        btnGameLodOptions[i].Enabled = autoGameLodEnabled;
+                    }
                 }
             }
 
@@ -2131,7 +3477,7 @@ namespace RazerBatteryTray
             if (!this.Visible || this.WindowState == FormWindowState.Minimized)
             {
                 if (cardAnimTimer != null && cardAnimTimer.Enabled) cardAnimTimer.Stop();
-                SetGameRateControlsVisibility(IsAnyAutoGameOptEnabledForDevice(selectedDevice));
+                SetGameRateControlsVisibility(IsAutoGameOptExpandedForSelectedDevice());
                 AdjustPerformanceCardHeight(targetH);
                 return;
             }
@@ -2140,14 +3486,14 @@ namespace RazerBatteryTray
             if (cardPerformance.Height == targetH)
             {
                 if (cardAnimTimer != null && cardAnimTimer.Enabled) cardAnimTimer.Stop();
-                SetGameRateControlsVisibility(IsAnyAutoGameOptEnabledForDevice(selectedDevice));
+                SetGameRateControlsVisibility(IsAutoGameOptExpandedForSelectedDevice());
                 return;
             }
 
             // 3. 卷帘门遮罩式动效生命周期：
             // 展开开始时立即点亮子控件，配合卡片容器硬件裁剪 (WS_CLIPCHILDREN) 像卷帘门一样随着底边拉伸自然向下露出；
             // 收回过程中保持子控件可见，随着底边向上收拢自然被裁切遮盖，待完全缩入卡片底边后才彻底设为 false。
-            if (IsAnyAutoGameOptEnabledForDevice(selectedDevice))
+            if (IsAutoGameOptExpandedForSelectedDevice())
             {
                 SetGameRateControlsVisibility(true);
             }
@@ -2171,7 +3517,7 @@ namespace RazerBatteryTray
                         AdjustPerformanceCardHeight(animTargetCardH);
 
                         // 收起彻底完成时关闭可见性，避免折叠状态下的无效命中或焦点捕获
-                        SetGameRateControlsVisibility(IsAnyAutoGameOptEnabledForDevice(selectedDevice));
+                        SetGameRateControlsVisibility(IsAutoGameOptExpandedForSelectedDevice());
 
                         // 终点全量深度刷新：彻底抹除所有历史脏矩形残留
                         this.Invalidate(true);
@@ -2188,6 +3534,155 @@ namespace RazerBatteryTray
             }
 
             cardAnimTimer.Start();
+        }
+
+        public bool IsDeviceSupportingCompetitiveMode(MouseBatteryInfo dev)
+        {
+            if (dev == null || dev.Category != DeviceCategory.Mouse) return false;
+            HardwareDriverRegistry.EnsureCapabilitiesInitialized(dev);
+            return dev.Capabilities != null && dev.Capabilities.SupportsCompetitiveMode;
+        }
+
+        public bool IsSelectedDeviceSupportingCompetitiveMode()
+        {
+            return IsDeviceSupportingCompetitiveMode(selectedDevice);
+        }
+
+        public bool IsDeviceSupportingHyperMode(MouseBatteryInfo dev)
+        {
+            if (dev == null || dev.Category != DeviceCategory.Mouse) return false;
+            HardwareDriverRegistry.EnsureCapabilitiesInitialized(dev);
+            return dev.Capabilities != null && dev.Capabilities.SupportsHyperMode;
+        }
+
+        public bool IsSelectedDeviceSupportingHyperMode()
+        {
+            return IsDeviceSupportingHyperMode(selectedDevice);
+        }
+
+        public bool IsDeviceSupportingSpeedClick(MouseBatteryInfo dev)
+        {
+            if (dev == null || dev.Category != DeviceCategory.Mouse) return false;
+            HardwareDriverRegistry.EnsureCapabilitiesInitialized(dev);
+            return dev.Capabilities != null && dev.Capabilities.SupportsSpeedClick;
+        }
+
+        public bool IsSelectedDeviceSupportingSpeedClick()
+        {
+            return IsDeviceSupportingSpeedClick(selectedDevice);
+        }
+
+        public bool IsDeviceSupportingLod(MouseBatteryInfo dev)
+        {
+            if (dev == null || dev.Category != DeviceCategory.Mouse) return false;
+            HardwareDriverRegistry.EnsureCapabilitiesInitialized(dev);
+            return dev.Capabilities != null && dev.Capabilities.SupportsLod;
+        }
+
+        public bool IsSelectedDeviceSupportingLod()
+        {
+            return IsDeviceSupportingLod(selectedDevice);
+        }
+
+        public int[] GetSupportedLodOptionsForDevice(MouseBatteryInfo dev)
+        {
+            if (dev != null)
+            {
+                HardwareDriverRegistry.EnsureCapabilitiesInitialized(dev);
+                if (dev.SupportedLodTenthsMm != null && dev.SupportedLodTenthsMm.Length > 0) return dev.SupportedLodTenthsMm;
+                if (dev.Capabilities != null && dev.Capabilities.SupportedLodTenthsMm != null && dev.Capabilities.SupportedLodTenthsMm.Length > 0)
+                    return dev.Capabilities.SupportedLodTenthsMm;
+            }
+            return new int[] { 7, 10, 20 };
+        }
+
+        internal bool IsAutoGameOptExpandedForSelectedDevice()
+        {
+            return autoGameRateEnabled || autoGameDpiEnabled ||
+                   (IsSelectedDeviceSupportingCompetitiveMode() && autoGameCompModeEnabled) ||
+                   (IsSelectedDeviceSupportingHyperMode() && autoGameHyperModeEnabled) ||
+                   (IsSelectedDeviceSupportingSpeedClick() && autoGameSpeedClickEnabled) ||
+                   (IsSelectedDeviceSupportingLod() && autoGameLodEnabled);
+        }
+
+        internal static int GetHardwarePerfCardBaseHeight(bool supportsCompMode, bool supportsLod)
+        {
+            return GetHardwarePerfCardBaseHeight(supportsCompMode, supportsLod, false, false);
+        }
+
+        internal static int GetHardwarePerfCardBaseHeight(bool supportsCompMode, bool supportsLod, bool supportsHyperMode, bool supportsSpeedClick)
+        {
+            int h = 128;
+            if (supportsCompMode) h += 40;
+            if (supportsLod) h += 40;
+            if (supportsHyperMode) h += 52;
+            if (supportsSpeedClick) h += 52;
+            return h;
+        }
+
+        internal int GetHardwarePerfCardBaseHeightForCurrentDevice()
+        {
+            var dev = selectedDevice;
+            if (dev != null)
+            {
+                if (dev.Category == DeviceCategory.Gamepad) return 168;
+                if (dev.Category == DeviceCategory.Headset || dev.Category == DeviceCategory.Earbuds) return 196;
+                if (dev.Category == DeviceCategory.Keyboard) return (dev.Brand == "NuPhy") ? 196 : 228;
+                if (dev.Category == DeviceCategory.Dongle) return 120;
+                if (IsSelectedDeviceSupportingAutoGameRate())
+                {
+                    return GetHardwarePerfCardBaseHeight(
+                        IsSelectedDeviceSupportingCompetitiveMode(),
+                        IsSelectedDeviceSupportingLod(),
+                        IsSelectedDeviceSupportingHyperMode(),
+                        IsSelectedDeviceSupportingSpeedClick());
+                }
+                return (dev.Category == DeviceCategory.Mouse) ? 160 : 120;
+            }
+            return 128;
+        }
+
+        internal static int GetGameOptCardBaseHeight(bool supportsHyperMode, bool supportsLod, bool isOptExpanded)
+        {
+            return GetGameOptCardBaseHeight(false, supportsHyperMode, false, supportsLod, isOptExpanded);
+        }
+
+        internal static int GetGameOptCardBaseHeight(bool supportsHyperMode, bool supportsSpeedClick, bool supportsLod, bool isOptExpanded)
+        {
+            return GetGameOptCardBaseHeight(false, supportsHyperMode, supportsSpeedClick, supportsLod, isOptExpanded);
+        }
+
+        internal static int GetGameOptCardBaseHeight(bool supportsCompMode, bool supportsHyperMode, bool supportsSpeedClick, bool supportsLod, bool isOptExpanded)
+        {
+            if (!isOptExpanded) return 106;
+            int extraCaps = (supportsCompMode ? 1 : 0) + (supportsHyperMode ? 1 : 0) + (supportsSpeedClick ? 1 : 0) + (supportsLod ? 1 : 0);
+            return 226 + extraCaps * 42;
+        }
+
+        internal int GetGameOptCardBaseHeightForCurrentDevice()
+        {
+            if (!IsSelectedDeviceSupportingAutoGameRate()) return 156;
+            return GetGameOptCardBaseHeight(
+                IsSelectedDeviceSupportingCompetitiveMode(),
+                IsSelectedDeviceSupportingHyperMode(),
+                IsSelectedDeviceSupportingSpeedClick(),
+                IsSelectedDeviceSupportingLod(),
+                IsAutoGameOptExpandedForSelectedDevice());
+        }
+
+        internal static int GetPerformanceCardBaseHeight(bool supportsCompMode, bool isOptExpanded)
+        {
+            return GetPerformanceCardBaseHeight(supportsCompMode, false, isOptExpanded);
+        }
+
+        internal static int GetPerformanceCardBaseHeight(bool supportsCompMode, bool supportsLod, bool isOptExpanded)
+        {
+            int extraCaps = (supportsCompMode ? 1 : 0) + (supportsLod ? 1 : 0);
+            if (isOptExpanded)
+            {
+                return 255 + extraCaps * 74;
+            }
+            return 148 + extraCaps * 37;
         }
 
         public bool IsDeviceSupportingAutoGameRate(MouseBatteryInfo dev)
@@ -2223,17 +3718,140 @@ namespace RazerBatteryTray
             return selectedDevice;
         }
 
+        private void ApplyAccentThemeColor(Color accent)
+        {
+            if (accent.IsEmpty) accent = Color.FromArgb(0, 230, 118);
+
+            // 1. 性能卡片全部按钮与复选框
+            if (btnDpiStages != null)
+            {
+                for (int i = 0; i < btnDpiStages.Length; i++)
+                {
+                    if (btnDpiStages[i] != null) btnDpiStages[i].AccentColor = accent;
+                }
+            }
+            if (btnRates != null)
+            {
+                for (int i = 0; i < btnRates.Length; i++)
+                {
+                    if (btnRates[i] != null) btnRates[i].AccentColor = accent;
+                }
+            }
+            if (btnGameDpiStages != null)
+            {
+                for (int i = 0; i < btnGameDpiStages.Length; i++)
+                {
+                    if (btnGameDpiStages[i] != null) btnGameDpiStages[i].AccentColor = accent;
+                }
+            }
+            if (btnGameRates != null)
+            {
+                for (int i = 0; i < btnGameRates.Length; i++)
+                {
+                    if (btnGameRates[i] != null) btnGameRates[i].AccentColor = accent;
+                }
+            }
+            if (btnCompModeOff != null) btnCompModeOff.AccentColor = accent;
+            if (btnCompModeOn != null) btnCompModeOn.AccentColor = accent;
+            if (btnGameCompOff != null) btnGameCompOff.AccentColor = accent;
+            if (btnGameCompOn != null) btnGameCompOn.AccentColor = accent;
+            if (chkHyperMode != null) chkHyperMode.AccentColor = accent;
+            if (chkSpeedClickSlot1 != null) chkSpeedClickSlot1.AccentColor = accent;
+            if (chkSpeedClickSlot2 != null) chkSpeedClickSlot2.AccentColor = accent;
+            if (btnGameHyperOff != null) btnGameHyperOff.AccentColor = accent;
+            if (btnGameHyperOn != null) btnGameHyperOn.AccentColor = accent;
+            if (chkGameSpeedClickSlot1 != null) chkGameSpeedClickSlot1.AccentColor = accent;
+            if (chkGameSpeedClickSlot2 != null) chkGameSpeedClickSlot2.AccentColor = accent;
+            if (btnLodOptions != null)
+            {
+                for (int i = 0; i < btnLodOptions.Length; i++)
+                {
+                    if (btnLodOptions[i] != null) btnLodOptions[i].AccentColor = accent;
+                }
+            }
+            if (btnGameLodOptions != null)
+            {
+                for (int i = 0; i < btnGameLodOptions.Length; i++)
+                {
+                    if (btnGameLodOptions[i] != null) btnGameLodOptions[i].AccentColor = accent;
+                }
+            }
+            if (btnManageGames != null)
+            {
+                btnManageGames.TextColor = UiTheme.GetReadableTextAccent(accent);
+                btnManageGames.Invalidate();
+            }
+
+            if (openMouseSidebar != null) openMouseSidebar.AccentColor = accent;
+            if (openMouseTabWell != null) openMouseTabWell.AccentColor = accent;
+            if (openMouseSetupHero != null) openMouseSetupHero.AccentColor = accent;
+            if (openMouseThemePicker != null) openMouseThemePicker.AccentColor = accent;
+
+            if (hyperTabBar != null)
+            {
+                hyperTabBar.AccentColor = accent;
+            }
+
+            if (chkAutoGameOpt != null) chkAutoGameOpt.AccentColor = accent;
+            if (chkAutoGameDpi != null) chkAutoGameDpi.AccentColor = accent;
+            if (chkAutoGameRate != null) chkAutoGameRate.AccentColor = accent;
+            if (chkAutoGameCompMode != null) chkAutoGameCompMode.AccentColor = accent;
+            if (chkAutoGameHyperMode != null) chkAutoGameHyperMode.AccentColor = accent;
+            if (chkAutoGameSpeedClick != null) chkAutoGameSpeedClick.AccentColor = accent;
+            if (chkAutoGameLod != null) chkAutoGameLod.AccentColor = accent;
+            if (chkNotifyOsd != null) chkNotifyOsd.AccentColor = accent;
+            if (chkNotifyToast != null) chkNotifyToast.AccentColor = accent;
+            if (chkNotifySound != null) chkNotifySound.AccentColor = accent;
+
+            // 2. 设置与偏好卡片全部按钮与复选框
+            if (btnThemeDark != null) btnThemeDark.AccentColor = accent;
+            if (btnThemeLight != null) btnThemeLight.AccentColor = accent;
+            if (btnStyleCapsule != null) btnStyleCapsule.AccentColor = accent;
+            if (btnStyleNum != null) btnStyleNum.AccentColor = accent;
+            if (btnStylePureNum != null) btnStylePureNum.AccentColor = accent;
+            if (btnInt30s != null) btnInt30s.AccentColor = accent;
+            if (btnInt1m != null) btnInt1m.AccentColor = accent;
+            if (btnInt5m != null) btnInt5m.AccentColor = accent;
+            if (btnOsdStyleCapsule != null) btnOsdStyleCapsule.AccentColor = accent;
+            if (btnOsdStyleGauge != null) btnOsdStyleGauge.AccentColor = accent;
+            if (btnOsdStyleCompact != null) btnOsdStyleCompact.AccentColor = accent;
+            if (btnZoomSmall != null) btnZoomSmall.AccentColor = accent;
+            if (btnZoomMedium != null) btnZoomMedium.AccentColor = accent;
+            if (btnZoomLarge != null) btnZoomLarge.AccentColor = accent;
+            if (btnZoomReset != null) btnZoomReset.AccentColor = accent;
+
+            if (chkAutoStart != null) chkAutoStart.AccentColor = accent;
+            if (chkAutoStartShowUI != null) chkAutoStartShowUI.AccentColor = accent;
+            if (chkLowAlert != null) chkLowAlert.AccentColor = accent;
+            if (chkDpiOsd != null) chkDpiOsd.AccentColor = accent;
+
+            // 3. 底部「立即刷新」主按钮跟随主界面主题色（自动按亮度适配深/浅文字对比度）
+            if (btnRefresh != null)
+            {
+                bool bright = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) > 145.0;
+                btnRefresh.NormalColor = accent;
+                btnRefresh.HoverColor = ControlPaint.Light(accent, 0.15f);
+                btnRefresh.PressedColor = ControlPaint.Dark(accent, 0.12f);
+                btnRefresh.BorderColor = accent;
+                btnRefresh.TextColor = bright ? Color.FromArgb(10, 24, 15) : Color.White;
+                btnRefresh.Invalidate();
+            }
+        }
+
         private void UpdatePerformanceCardHeightForCurrentDevice()
         {
             var dev = selectedDevice;
             if (dev != null && IsSelectedDeviceSupportingAutoGameRate())
             {
-                bool isOptExpanded = IsAnyAutoGameOptEnabledForDevice(dev);
-                int baseExpandedH = GetExpandedGameOptCardBaseHeight(dev);
-                int targetH = isOptExpanded ? (int)(baseExpandedH * dpiScale) : (int)(148 * dpiScale);
+                bool supportsComp = IsSelectedDeviceSupportingCompetitiveMode();
+                bool supportsHyper = IsSelectedDeviceSupportingHyperMode();
+                bool supportsSpeed = IsSelectedDeviceSupportingSpeedClick();
+                bool supportsLod = IsSelectedDeviceSupportingLod();
+                int targetPerfH = (int)(GetHardwarePerfCardBaseHeight(supportsComp, supportsLod, supportsHyper, supportsSpeed) * dpiScale);
                 RelayoutPerformanceControls();
                 RelayoutActiveDevicePerformanceControls();
-                AnimatePerformanceCardHeight(targetH);
+                SetGameRateControlsVisibility(IsAutoGameOptExpandedForSelectedDevice());
+                AdjustPerformanceCardHeight(targetPerfH);
             }
         }
 
@@ -2525,6 +4143,10 @@ namespace RazerBatteryTray
                 SaveConfig();
                 UpdateManageGamesButtonText();
             });
+            dlg.SupportsCompetitiveMode = IsDeviceSupportingCompetitiveMode(curDev);
+            dlg.SupportsHyperMode = IsDeviceSupportingHyperMode(curDev);
+            dlg.SupportsSpeedClick = IsDeviceSupportingSpeedClick(curDev);
+            dlg.SupportedLodTenthsMm = IsDeviceSupportingLod(curDev) ? GetSupportedLodOptionsForDevice(curDev) : null;
             dlg.ShowDialog(this);
         }
 
@@ -2590,64 +4212,12 @@ namespace RazerBatteryTray
 
         private void TriggerManualUpdateCheck()
         {
-            UpdateManager.CheckUpdateAsync(delegate(bool success, UpdateInfo info, string error)
-            {
-                if (this.IsDisposed) return;
-                this.BeginInvoke((MethodInvoker)delegate
-                {
-                    if (!success)
-                    {
-                        if (trayIcon != null)
-                        {
-                            try { trayIcon.ShowBalloonTip(3000, "检查更新失败", "无法连接到更新服务器，请检查网络设置。", ToolTipIcon.Warning); } catch { }
-                        }
-                        return;
-                    }
-
-                    string curVer = UpdateManager.CurrentVersion;
-                    if (info != null && UpdateManager.IsNewerVersion(info.LatestVersion, curVer))
-                    {
-                        UpdateNoticeForm.ShowUpdateDialog(this, info, curVer, this.dpiScale);
-                    }
-                    else
-                    {
-                        if (trayIcon != null)
-                        {
-                            try { trayIcon.ShowBalloonTip(3000, "已是最新版本", "当前 FerrisPulse 已是最新版本 (" + curVer + ")！", ToolTipIcon.Info); } catch { }
-                        }
-                    }
-                });
-            });
+            // 已移除检查更新功能
         }
 
         private void StartPeriodicUpdateCheck()
         {
-            if (!ConfigManager.GetAutoCheckUpdate()) return;
-
-            // 开机延迟 10 秒低优先级静默探测，若有更新直接弹出 UpdateNoticeForm 提示用户
-            System.Windows.Forms.Timer startupCheckTimer = new System.Windows.Forms.Timer();
-            startupCheckTimer.Interval = 10000;
-            startupCheckTimer.Tick += delegate(object s, EventArgs e)
-            {
-                startupCheckTimer.Stop();
-                startupCheckTimer.Dispose();
-
-                if (!ConfigManager.GetAutoCheckUpdate()) return;
-
-                UpdateManager.CheckUpdateAsync(delegate(bool success, UpdateInfo info, string error)
-                {
-                    if (this.IsDisposed) return;
-                    string curVer = UpdateManager.CurrentVersion;
-                    if (success && info != null && UpdateManager.IsNewerVersion(info.LatestVersion, curVer))
-                    {
-                        this.BeginInvoke((MethodInvoker)delegate
-                        {
-                            UpdateNoticeForm.ShowUpdateDialog(this, info, curVer, this.dpiScale);
-                        });
-                    }
-                });
-            };
-            startupCheckTimer.Start();
+            // 已移除开机与后台自动检查更新功能
         }
 
         public List<MouseBatteryInfo> GetDeviceSwitcherDevices()
@@ -2764,112 +4334,97 @@ namespace RazerBatteryTray
                 DpiScaleHelper.ApplyScaledFontsToControlTree(this, dpiScale, systemDpiScale);
                 if (cardBattery != null) cardBattery.SuspendLayout();
                 if (cardPerformance != null) cardPerformance.SuspendLayout();
+                if (cardGameOpt != null) cardGameOpt.SuspendLayout();
+                if (cardThemeSettings != null) cardThemeSettings.SuspendLayout();
                 if (cardSettings != null) cardSettings.SuspendLayout();
 
-                int padX = (int)(18 * dpiScale);
-                int baseW = (int)(486 * dpiScale);
-                int cardW = baseW - (padX * 2);
+                int baseW = (int)(880 * dpiScale);
+                int baseH = (int)(580 * dpiScale);
+                int sideW = (int)((sidebarCollapsed ? 60 : 214) * dpiScale);
+                int padX = (int)(24 * dpiScale);
+                int workX = sideW + padX;
+                int cardW = baseW - sideW - (padX * 2);
 
-                // Top bar
-                int barH = (int)(38 * dpiScale);
-                int btnSize = barH;
-                int topGap = (int)(6 * dpiScale);
-                int selectorW = cardW - (btnSize * 3) - (topGap * 3);
-
-                if (focusDeviceSelector != null)
+                if (openMouseSidebar != null)
                 {
-                    focusDeviceSelector.DpiScale = dpiScale;
-                    focusDeviceSelector.Location = new Point(padX, (int)(12 * dpiScale));
-                    focusDeviceSelector.Size = new Size(selectorW, barH);
-                }
-                if (btnTopPriority != null)
-                {
-                    btnTopPriority.CornerRadius = (int)(8 * dpiScale);
-                    btnTopPriority.Location = new Point(padX + selectorW + topGap, (int)(12 * dpiScale));
-                    btnTopPriority.Size = new Size(btnSize, barH);
-                }
-                if (btnTopAddDevice != null)
-                {
-                    btnTopAddDevice.CornerRadius = (int)(8 * dpiScale);
-                    btnTopAddDevice.Location = new Point(padX + selectorW + topGap + btnSize + topGap, (int)(12 * dpiScale));
-                    btnTopAddDevice.Size = new Size(btnSize, barH);
-                }
-                if (btnTopAbout != null)
-                {
-                    btnTopAbout.CornerRadius = (int)(8 * dpiScale);
-                    btnTopAbout.Location = new Point(padX + selectorW + topGap + (btnSize + topGap) * 2, (int)(12 * dpiScale));
-                    btnTopAbout.Size = new Size(btnSize, barH);
+                    openMouseSidebar.DpiScale = dpiScale;
+                    openMouseSidebar.Location = new Point(0, 0);
+                    openMouseSidebar.Size = new Size(sideW, baseH);
                 }
 
-                // Card 1
-                int card1Y = (int)(12 * dpiScale) + barH + (int)(10 * dpiScale);
-                int card1H = (int)(176 * dpiScale);
+                // Right Workspace Header
+                if (lblBreadcrumb != null) lblBreadcrumb.Location = new Point(workX, (int)(16 * dpiScale));
+                if (lblDeviceName != null)
+                {
+                    lblDeviceName.Location = new Point(workX, (int)(34 * dpiScale));
+                    lblDeviceName.Size = new Size(Math.Max(140, cardW - (int)(250 * dpiScale)), (int)(28 * dpiScale));
+                }
+                if (pillStatus != null)
+                {
+                    pillStatus.Height = (int)(24 * dpiScale);
+                    pillStatus.Location = new Point(workX, (int)(66 * dpiScale));
+                }
+                if (badgePrimary != null)
+                {
+                    badgePrimary.Height = (int)(24 * dpiScale);
+                    int bx = (pillStatus != null) ? (pillStatus.Right + (int)(8 * dpiScale)) : (workX + (int)(98 * dpiScale));
+                    badgePrimary.Location = new Point(bx, (int)(66 * dpiScale));
+                }
+                if (lblPageTitle != null) lblPageTitle.Location = new Point(workX, (int)(20 * dpiScale));
+                if (lblPageSub != null) lblPageSub.Location = new Point(workX, (int)(48 * dpiScale));
+
+                if (openMouseTabWell != null)
+                {
+                    openMouseTabWell.DpiScale = dpiScale;
+                    openMouseTabWell.Location = new Point(workX, (int)(98 * dpiScale));
+                    openMouseTabWell.Size = new Size((int)(224 * dpiScale), (int)(36 * dpiScale));
+                }
+
+                // Tab 0 - Setup Hero & Battery Telemetry Card
+                int contentY = (int)(146 * dpiScale);
+                if (openMouseSetupHero != null)
+                {
+                    openMouseSetupHero.DpiScale = dpiScale;
+                    openMouseSetupHero.Location = new Point(workX, contentY);
+                    openMouseSetupHero.Size = new Size(cardW, (int)(188 * dpiScale));
+                }
+
                 if (cardBattery != null)
                 {
-                    cardBattery.Location = new Point(padX, card1Y);
-                    cardBattery.Size = new Size(cardW, card1H);
+                    bool isMouse = (selectedDevice == null || selectedDevice.Category == DeviceCategory.Mouse);
+                    cardBattery.Location = new Point(workX, isMouse ? (contentY + (int)(202 * dpiScale)) : contentY);
+                    cardBattery.Size = new Size(cardW, (int)((isMouse ? 146 : 136) * dpiScale));
                     cardBattery.CornerRadius = (int)(10 * dpiScale);
 
-                    int badgeW = (int)(108 * dpiScale);
-                    int badgeH = (int)(26 * dpiScale);
-                    int badgeX = cardW - badgeW - (int)(16 * dpiScale);
-                    int badgeY = (int)(14 * dpiScale);
-                    if (badgePrimary != null)
-                    {
-                        badgePrimary.Height = badgeH;
-                        badgeX = cardW - badgePrimary.Width - (int)(16 * dpiScale);
-                        badgePrimary.Location = new Point(badgeX, badgeY);
-                    // badgePrimary.Width 由 StatusPill.RecalcWidth 自适应维护
-                    }
-                    int nameX = (int)(20 * dpiScale);
-                    int nameY = (int)(14 * dpiScale);
-                    int rightEdge = (badgePrimary != null && badgePrimary.Visible) ? badgePrimary.Left : (cardW - (int)(16 * dpiScale));
-                    int nameMaxW = Math.Max(40, rightEdge - nameX - (int)(10 * dpiScale));
-                    if (lblDeviceName != null)
-                    {
-                        lblDeviceName.Location = new Point(nameX, nameY);
-                        lblDeviceName.Size = new Size(nameMaxW, (int)(24 * dpiScale));
-                    }
-                    if (lblBatteryBig != null)
-                    {
-                        lblBatteryBig.Location = new Point((int)(18 * dpiScale), (int)(46 * dpiScale));
-                    }
-                    if (pillStatus != null)
-                    {
-                        pillStatus.Height = (int)(32 * dpiScale);
-                        int pillX = (lblBatteryBig != null) ? (lblBatteryBig.Left + lblBatteryBig.PreferredWidth + (int)(16 * dpiScale)) : (int)(150 * dpiScale);
-                        pillStatus.Location = new Point(pillX, (int)(56 * dpiScale));
-                        // pillStatus.Width 由 StatusPill.RecalcWidth 自适应维护
-                    }
-                    if (barBattery != null)
-                    {
-                        barBattery.Location = new Point((int)(20 * dpiScale), (int)(118 * dpiScale));
-                        barBattery.Size = new Size(cardW - (int)(40 * dpiScale), (int)(12 * dpiScale));
-                    }
+                    if (lblBatteryCardTitle != null) lblBatteryCardTitle.Location = new Point((int)(18 * dpiScale), (int)(13 * dpiScale));
                     if (lblUpdateTime != null)
                     {
-                        lblUpdateTime.Location = new Point((int)(20 * dpiScale), (int)(142 * dpiScale));
+                        lblUpdateTime.Location = new Point(cardW - (int)(260 * dpiScale), (int)(13 * dpiScale));
+                        lblUpdateTime.Size = new Size((int)(242 * dpiScale), (int)(20 * dpiScale));
                     }
+                    if (lblBatteryBig != null) lblBatteryBig.Location = new Point((int)(16 * dpiScale), (int)(40 * dpiScale));
+                    if (barBattery != null)
+                    {
+                        barBattery.Location = new Point((int)(18 * dpiScale), (int)(98 * dpiScale));
+                        barBattery.Size = new Size(cardW - (int)(36 * dpiScale), (int)(8 * dpiScale));
+                    }
+                    if (lblBatteryCardHint != null) lblBatteryCardHint.Location = new Point((int)(18 * dpiScale), (int)(116 * dpiScale));
                 }
 
-                // Card 2
-                int card2Y = card1Y + card1H + (int)(12 * dpiScale);
-                int card2H = (int)((GetCurrentBaseClientHeight() - 572) * dpiScale);
+                // Tab 0 (Performance) - cardPerformance
+                int card2H = (int)(GetHardwarePerfCardBaseHeightForCurrentDevice() * dpiScale);
                 if (cardPerformance != null)
                 {
-                    cardPerformance.Location = new Point(padX, card2Y);
+                    cardPerformance.Location = new Point(workX, contentY);
                     cardPerformance.Size = new Size(cardW, card2H);
                     cardPerformance.CornerRadius = (int)(10 * dpiScale);
                 }
 
-                int perfPad = (int)(14 * dpiScale);
+                int perfPad = (int)(16 * dpiScale);
                 int perfSecW = cardW - (perfPad * 2);
                 int perfSegH = (int)(28 * dpiScale);
-                int perfLblW = (int)(88 * dpiScale);
-                if (lblPerfTitle != null)
-                {
-                    lblPerfTitle.Location = new Point(perfPad, (int)(13 * dpiScale));
-                }
+                int perfLblW = (int)(96 * dpiScale);
+                if (lblPerfTitle != null) lblPerfTitle.Location = new Point(perfPad, (int)(12 * dpiScale));
                 if (tileRapooDpi != null)
                 {
                     tileRapooDpi.DpiScale = dpiScale;
@@ -2882,268 +4437,144 @@ namespace RazerBatteryTray
                     tileHeadsetAudio.Location = new Point(perfPad, (int)(38 * dpiScale));
                     tileHeadsetAudio.Size = new Size(perfSecW, (int)(74 * dpiScale));
                 }
-                if (hudThreeLocks != null)
-                {
-                    hudThreeLocks.DpiScale = dpiScale;
-                }
-                if (sliderNuphyBrightness != null)
-                {
-                    sliderNuphyBrightness.DpiScale = dpiScale;
-                }
+                if (hudThreeLocks != null) hudThreeLocks.DpiScale = dpiScale;
+                if (sliderNuphyBrightness != null) sliderNuphyBrightness.DpiScale = dpiScale;
 
                 int dualBtnGap = (int)(8 * dpiScale);
                 int dualBtnW = (perfSecW - dualBtnGap) / 2;
                 int nuphyR1Y = (int)(38 * dpiScale);
                 int nuphyR2Y = (int)(75 * dpiScale);
                 int nuphyR3Y = (int)(112 * dpiScale);
-                if (btnNuphyAutoSleep != null)
-                {
-                    btnNuphyAutoSleep.Location = new Point(perfPad, nuphyR1Y);
-                    btnNuphyAutoSleep.Size = new Size(dualBtnW, perfSegH);
-                    btnNuphyAutoSleep.CornerRadius = (int)(6 * dpiScale);
-                }
-                if (btnNuphyWinLock != null)
-                {
-                    btnNuphyWinLock.Location = new Point(perfPad + dualBtnW + dualBtnGap, nuphyR1Y);
-                    btnNuphyWinLock.Size = new Size(dualBtnW, perfSegH);
-                    btnNuphyWinLock.CornerRadius = (int)(6 * dpiScale);
-                }
-                if (btnNuphyBacklight != null)
-                {
-                    btnNuphyBacklight.Location = new Point(perfPad, nuphyR2Y);
-                    btnNuphyBacklight.Size = new Size(dualBtnW, perfSegH);
-                    btnNuphyBacklight.CornerRadius = (int)(6 * dpiScale);
-                }
-                if (btnNuphySidelight != null)
-                {
-                    btnNuphySidelight.Location = new Point(perfPad + dualBtnW + dualBtnGap, nuphyR2Y);
-                    btnNuphySidelight.Size = new Size(dualBtnW, perfSegH);
-                    btnNuphySidelight.CornerRadius = (int)(6 * dpiScale);
-                }
-                if (lblNuphyBrightTitle != null)
-                {
-                    lblNuphyBrightTitle.TextAlign = ContentAlignment.MiddleLeft;
-                    lblNuphyBrightTitle.Location = new Point(perfPad, nuphyR3Y);
-                    lblNuphyBrightTitle.Size = new Size(perfLblW, perfSegH);
-                }
+                if (btnNuphyAutoSleep != null) { btnNuphyAutoSleep.Location = new Point(perfPad, nuphyR1Y); btnNuphyAutoSleep.Size = new Size(dualBtnW, perfSegH); btnNuphyAutoSleep.CornerRadius = (int)(6 * dpiScale); }
+                if (btnNuphyWinLock != null) { btnNuphyWinLock.Location = new Point(perfPad + dualBtnW + dualBtnGap, nuphyR1Y); btnNuphyWinLock.Size = new Size(dualBtnW, perfSegH); btnNuphyWinLock.CornerRadius = (int)(6 * dpiScale); }
+                if (btnNuphyBacklight != null) { btnNuphyBacklight.Location = new Point(perfPad, nuphyR2Y); btnNuphyBacklight.Size = new Size(dualBtnW, perfSegH); btnNuphyBacklight.CornerRadius = (int)(6 * dpiScale); }
+                if (btnNuphySidelight != null) { btnNuphySidelight.Location = new Point(perfPad + dualBtnW + dualBtnGap, nuphyR2Y); btnNuphySidelight.Size = new Size(dualBtnW, perfSegH); btnNuphySidelight.CornerRadius = (int)(6 * dpiScale); }
+                if (lblNuphyBrightTitle != null) { lblNuphyBrightTitle.TextAlign = ContentAlignment.MiddleLeft; lblNuphyBrightTitle.Location = new Point(perfPad, nuphyR3Y); lblNuphyBrightTitle.Size = new Size(perfLblW, perfSegH); }
                 int sliderX = perfPad + perfLblW;
                 int valBadgeW = (int)(50 * dpiScale);
                 int sliderW = perfSecW - perfLblW - valBadgeW - (int)(6 * dpiScale);
-                if (sliderNuphyBrightness != null)
+                if (sliderNuphyBrightness != null) { sliderNuphyBrightness.Location = new Point(sliderX, nuphyR3Y); sliderNuphyBrightness.Size = new Size(sliderW, perfSegH); }
+                if (lblNuphyBrightVal != null) { lblNuphyBrightVal.Location = new Point(sliderX + sliderW + (int)(6 * dpiScale), nuphyR3Y); lblNuphyBrightVal.Size = new Size(valBadgeW, perfSegH); }
+
+                // Tab 1 - cardGameOpt
+                int pageCardY = (int)(82 * dpiScale);
+                if (cardGameOpt != null)
                 {
-                    sliderNuphyBrightness.Location = new Point(sliderX, nuphyR3Y);
-                    sliderNuphyBrightness.Size = new Size(sliderW, perfSegH);
-                }
-                if (lblNuphyBrightVal != null)
-                {
-                    lblNuphyBrightVal.Location = new Point(sliderX + sliderW + (int)(6 * dpiScale), nuphyR3Y);
-                    lblNuphyBrightVal.Size = new Size(valBadgeW, perfSegH);
+                    cardGameOpt.Location = new Point(workX, pageCardY);
+                    cardGameOpt.Size = new Size(cardW, (int)(GetGameOptCardBaseHeightForCurrentDevice() * dpiScale));
+                    cardGameOpt.CornerRadius = (int)(10 * dpiScale);
                 }
 
-                // Card 3
-                int cPad = (int)(14 * dpiScale);
+                // Tab 2 - cardThemeSettings + cardSettings
+                int cPad = (int)(16 * dpiScale);
                 int secW = cardW - (cPad * 2);
-                int card3H = (int)(230 * dpiScale);
+                int themeCardH = (int)(152 * dpiScale);
+                if (cardThemeSettings != null)
+                {
+                    cardThemeSettings.Location = new Point(workX, pageCardY);
+                    cardThemeSettings.Size = new Size(cardW, themeCardH);
+                    cardThemeSettings.CornerRadius = (int)(10 * dpiScale);
+                    if (lblThemeCardTitle != null) lblThemeCardTitle.Location = new Point(cPad, (int)(12 * dpiScale));
+                    if (lblThemeCardSub != null)
+                    {
+                        lblThemeCardSub.Location = new Point(cardW - cPad - (int)(320 * dpiScale), (int)(12 * dpiScale));
+                        lblThemeCardSub.Size = new Size((int)(320 * dpiScale), (int)(20 * dpiScale));
+                    }
+                    if (openMouseThemePicker != null)
+                    {
+                        openMouseThemePicker.DpiScale = dpiScale;
+                        openMouseThemePicker.Location = new Point(cPad, (int)(42 * dpiScale));
+                        openMouseThemePicker.Size = new Size(secW, (int)(98 * dpiScale));
+                    }
+                }
+
+                int card3Y = pageCardY + themeCardH + (int)(14 * dpiScale);
+                int card3H = (int)(286 * dpiScale);
                 if (cardSettings != null)
                 {
+                    cardSettings.Location = new Point(workX, card3Y);
                     cardSettings.Width = cardW;
                     cardSettings.Height = card3H;
                     cardSettings.CornerRadius = (int)(10 * dpiScale);
 
-                    int row1Y = (int)(36 * dpiScale);
-                    int lblTitleW = (int)(95 * dpiScale);
-                    int seg1Gap = (int)(6 * dpiScale);
-                    int seg1W = (secW - lblTitleW - (seg1Gap * 2)) / 3;
-                    int seg1X = cPad + lblTitleW;
-                    int segH = (int)(26 * dpiScale);
+                    int lblTitleW = (int)(110 * dpiScale);
+                    int segGap = (int)(6 * dpiScale);
+                    int segX = cPad + lblTitleW;
+                    int segRightW = secW - lblTitleW;
+                    int segH = (int)(28 * dpiScale);
 
-                    if (lblSettingsTitle != null) lblSettingsTitle.Location = new Point(cPad, (int)(14 * dpiScale));
-                    if (lblStyleTitle != null)
-                    {
-                        lblStyleTitle.TextAlign = ContentAlignment.MiddleLeft;
-                        lblStyleTitle.Location = new Point(cPad, row1Y);
-                        lblStyleTitle.Size = new Size(lblTitleW, segH);
-                    }
-                    if (btnStyleCapsule != null)
-                    {
-                        btnStyleCapsule.Location = new Point(seg1X, row1Y);
-                        btnStyleCapsule.Size = new Size(seg1W, segH);
-                    }
-                    if (btnStyleNum != null)
-                    {
-                        btnStyleNum.Location = new Point(seg1X + seg1W + seg1Gap, row1Y);
-                        btnStyleNum.Size = new Size(seg1W, segH);
-                    }
-                    if (btnStylePureNum != null)
-                    {
-                        btnStylePureNum.Location = new Point(seg1X + (seg1W + seg1Gap) * 2, row1Y);
-                        btnStylePureNum.Size = new Size(seg1W, segH);
-                    }
+                    if (lblSettingsTitle != null) lblSettingsTitle.Location = new Point(cPad, (int)(12 * dpiScale));
 
-                    int row2Y = (int)(68 * dpiScale);
-                    int seg2Gap = (int)(6 * dpiScale);
-                    int seg2W = (secW - lblTitleW - (seg2Gap * 2)) / 3;
+                    int row1Y = (int)(48 * dpiScale);
+                    int seg1W = (segRightW - (segGap * 2)) / 3;
+                    if (lblStyleTitle != null) { lblStyleTitle.TextAlign = ContentAlignment.MiddleLeft; lblStyleTitle.Location = new Point(cPad, row1Y); lblStyleTitle.Size = new Size(lblTitleW, segH); }
+                    if (btnStyleCapsule != null) { btnStyleCapsule.Location = new Point(segX, row1Y); btnStyleCapsule.Size = new Size(seg1W, segH); }
+                    if (btnStyleNum != null) { btnStyleNum.Location = new Point(segX + seg1W + segGap, row1Y); btnStyleNum.Size = new Size(seg1W, segH); }
+                    if (btnStylePureNum != null) { btnStylePureNum.Location = new Point(segX + (seg1W + segGap) * 2, row1Y); btnStylePureNum.Size = new Size(segRightW - (seg1W + segGap) * 2, segH); }
 
-                    if (lblIntervalTitle != null)
-                    {
-                        lblIntervalTitle.TextAlign = ContentAlignment.MiddleLeft;
-                        lblIntervalTitle.Location = new Point(cPad, row2Y);
-                        lblIntervalTitle.Size = new Size(lblTitleW, segH);
-                    }
-                    if (btnInt30s != null)
-                    {
-                        btnInt30s.Location = new Point(seg1X, row2Y);
-                        btnInt30s.Size = new Size(seg2W, segH);
-                    }
-                    if (btnInt1m != null)
-                    {
-                        btnInt1m.Location = new Point(seg1X + seg2W + seg2Gap, row2Y);
-                        btnInt1m.Size = new Size(seg2W, segH);
-                    }
-                    if (btnInt5m != null)
-                    {
-                        btnInt5m.Location = new Point(seg1X + (seg2W + seg2Gap) * 2, row2Y);
-                        btnInt5m.Size = new Size(seg2W, segH);
-                    }
+                    int row2Y = (int)(90 * dpiScale);
+                    if (lblIntervalTitle != null) { lblIntervalTitle.TextAlign = ContentAlignment.MiddleLeft; lblIntervalTitle.Location = new Point(cPad, row2Y); lblIntervalTitle.Size = new Size(lblTitleW, segH); }
+                    if (btnInt30s != null) { btnInt30s.Location = new Point(segX, row2Y); btnInt30s.Size = new Size(seg1W, segH); }
+                    if (btnInt1m != null) { btnInt1m.Location = new Point(segX + seg1W + segGap, row2Y); btnInt1m.Size = new Size(seg1W, segH); }
+                    if (btnInt5m != null) { btnInt5m.Location = new Point(segX + (seg1W + segGap) * 2, row2Y); btnInt5m.Size = new Size(segRightW - (seg1W + segGap) * 2, segH); }
 
-                    int row3Y = (int)(100 * dpiScale);
-                    if (lblOsdStyleTitle != null)
-                    {
-                        lblOsdStyleTitle.TextAlign = ContentAlignment.MiddleLeft;
-                        lblOsdStyleTitle.Location = new Point(cPad, row3Y);
-                        lblOsdStyleTitle.Size = new Size(lblTitleW, segH);
-                    }
-                    if (btnOsdStyleCapsule != null)
-                    {
-                        btnOsdStyleCapsule.Location = new Point(seg1X, row3Y);
-                        btnOsdStyleCapsule.Size = new Size(seg2W, segH);
-                    }
-                    if (btnOsdStyleGauge != null)
-                    {
-                        btnOsdStyleGauge.Location = new Point(seg1X + seg2W + seg2Gap, row3Y);
-                        btnOsdStyleGauge.Size = new Size(seg2W, segH);
-                    }
-                    if (btnOsdStyleCompact != null)
-                    {
-                        btnOsdStyleCompact.Location = new Point(seg1X + (seg2W + seg2Gap) * 2, row3Y);
-                        btnOsdStyleCompact.Size = new Size(seg2W, segH);
-                    }
+                    int row3Y = (int)(132 * dpiScale);
+                    if (lblOsdStyleTitle != null) { lblOsdStyleTitle.TextAlign = ContentAlignment.MiddleLeft; lblOsdStyleTitle.Location = new Point(cPad, row3Y); lblOsdStyleTitle.Size = new Size(lblTitleW, segH); }
+                    if (btnOsdStyleCapsule != null) { btnOsdStyleCapsule.Location = new Point(segX, row3Y); btnOsdStyleCapsule.Size = new Size(seg1W, segH); }
+                    if (btnOsdStyleGauge != null) { btnOsdStyleGauge.Location = new Point(segX + seg1W + segGap, row3Y); btnOsdStyleGauge.Size = new Size(seg1W, segH); }
+                    if (btnOsdStyleCompact != null) { btnOsdStyleCompact.Location = new Point(segX + (seg1W + segGap) * 2, row3Y); btnOsdStyleCompact.Size = new Size(segRightW - (seg1W + segGap) * 2, segH); }
 
-                    int row4Y = (int)(132 * dpiScale);
-                    int seg4Gap = (int)(6 * dpiScale);
-                    int seg4W = (secW - lblTitleW - (seg4Gap * 3)) / 4;
-                    if (lblZoomTitle != null)
-                    {
-                        lblZoomTitle.TextAlign = ContentAlignment.MiddleLeft;
-                        lblZoomTitle.Location = new Point(cPad, row4Y);
-                        lblZoomTitle.Size = new Size(lblTitleW, segH);
-                    }
-                    if (btnZoomSmall != null)
-                    {
-                        btnZoomSmall.Location = new Point(seg1X, row4Y);
-                        btnZoomSmall.Size = new Size(seg4W, segH);
-                    }
-                    if (btnZoomMedium != null)
-                    {
-                        btnZoomMedium.Location = new Point(seg1X + seg4W + seg4Gap, row4Y);
-                        btnZoomMedium.Size = new Size(seg4W, segH);
-                    }
-                    if (btnZoomLarge != null)
-                    {
-                        btnZoomLarge.Location = new Point(seg1X + (seg4W + seg4Gap) * 2, row4Y);
-                        btnZoomLarge.Size = new Size(seg4W, segH);
-                    }
-                    if (btnZoomReset != null)
-                    {
-                        btnZoomReset.Location = new Point(seg1X + (seg4W + seg4Gap) * 3, row4Y);
-                        btnZoomReset.Size = new Size(seg4W, segH);
-                    }
+                    int row4Y = (int)(174 * dpiScale);
+                    int seg4W = (segRightW - (segGap * 3)) / 4;
+                    if (lblZoomTitle != null) { lblZoomTitle.TextAlign = ContentAlignment.MiddleLeft; lblZoomTitle.Location = new Point(cPad, row4Y); lblZoomTitle.Size = new Size(lblTitleW, segH); }
+                    if (btnZoomSmall != null) { btnZoomSmall.Location = new Point(segX, row4Y); btnZoomSmall.Size = new Size(seg4W, segH); }
+                    if (btnZoomMedium != null) { btnZoomMedium.Location = new Point(segX + seg4W + segGap, row4Y); btnZoomMedium.Size = new Size(seg4W, segH); }
+                    if (btnZoomLarge != null) { btnZoomLarge.Location = new Point(segX + (seg4W + segGap) * 2, row4Y); btnZoomLarge.Size = new Size(seg4W, segH); }
+                    if (btnZoomReset != null) { btnZoomReset.Location = new Point(segX + (seg4W + segGap) * 3, row4Y); btnZoomReset.Size = new Size(segRightW - (seg4W + segGap) * 3, segH); }
                     UpdateZoomPresetButtonSelection();
 
-                    if (divSettings != null)
-                    {
-                        divSettings.Location = new Point(cPad, (int)(164 * dpiScale));
-                        divSettings.Size = new Size(secW, (int)(6 * dpiScale));
-                    }
+                    cardSettings.DividerYPositions = new int[] {
+                        (int)(40 * dpiScale),
+                        (int)(83 * dpiScale),
+                        (int)(125 * dpiScale),
+                        (int)(167 * dpiScale),
+                        (int)(212 * dpiScale)
+                    };
 
-                    int chkY1 = (int)(172 * dpiScale);
-                    int chkY2 = (int)(197 * dpiScale);
-                    int chkGap = (int)(14 * dpiScale);
+                    int chkY1 = (int)(222 * dpiScale);
+                    int chkY2 = (int)(252 * dpiScale);
+                    int chkGap = (int)(16 * dpiScale);
                     int chkW = (secW - chkGap) / 2;
                     int chkH = (int)(24 * dpiScale);
-
-                    if (chkAutoStart != null)
-                    {
-                        chkAutoStart.Location = new Point(cPad, chkY1);
-                        chkAutoStart.Size = new Size(chkW, chkH);
-                    }
-                    if (chkAutoStartShowUI != null)
-                    {
-                        chkAutoStartShowUI.Location = new Point(cPad + chkW + chkGap, chkY1);
-                        chkAutoStartShowUI.Size = new Size(chkW, chkH);
-                    }
-                    if (chkLowAlert != null)
-                    {
-                        chkLowAlert.Location = new Point(cPad, chkY2);
-                        chkLowAlert.Size = new Size(chkW, chkH);
-                    }
-                    if (chkDpiOsd != null)
-                    {
-                        chkDpiOsd.Location = new Point(cPad + chkW + chkGap, chkY2);
-                        chkDpiOsd.Size = new Size(chkW, chkH);
-                    }
-
-                    if (lblSettingsTip != null)
-                    {
-                        lblSettingsTip.Visible = false;
-                    }
+                    if (chkAutoStart != null) { chkAutoStart.Location = new Point(cPad, chkY1); chkAutoStart.Size = new Size(chkW, chkH); }
+                    if (chkAutoStartShowUI != null) { chkAutoStartShowUI.Location = new Point(cPad + chkW + chkGap, chkY1); chkAutoStartShowUI.Size = new Size(chkW, chkH); }
+                    if (chkLowAlert != null) { chkLowAlert.Location = new Point(cPad, chkY2); chkLowAlert.Size = new Size(chkW, chkH); }
+                    if (chkDpiOsd != null) { chkDpiOsd.Location = new Point(cPad + chkW + chkGap, chkY2); chkDpiOsd.Size = new Size(chkW, chkH); }
+                    if (lblSettingsTip != null) lblSettingsTip.Visible = false;
                 }
 
-                // Relayout Performance controls in Card 2
                 RelayoutPerformanceControls();
                 RelayoutActiveDevicePerformanceControls();
-
-                // Bottom row: Actions
-                int card3Y = (cardPerformance != null ? cardPerformance.Bottom : 0) + (int)(12 * dpiScale);
-                if (cardSettings != null) cardSettings.Location = new Point(padX, card3Y);
-
-                int card4Y = (cardSettings != null ? cardSettings.Bottom : 0) + (int)(14 * dpiScale);
-                int btnH = (int)(38 * dpiScale);
-                int btnGap = (int)(14 * dpiScale);
-                int btnW = (cardW - btnGap) / 2;
-
-                if (btnRefresh != null)
-                {
-                    btnRefresh.Location = new Point(padX, card4Y);
-                    btnRefresh.Size = new Size(btnW, btnH);
-                    btnRefresh.CornerRadius = (int)(8 * dpiScale);
-                }
-                if (btnHideToTray != null)
-                {
-                    btnHideToTray.Location = new Point(padX + btnW + btnGap, card4Y);
-                    btnHideToTray.Size = new Size(btnW, btnH);
-                    btnHideToTray.CornerRadius = (int)(8 * dpiScale);
-                }
-
-                int clientH = card4Y + btnH + (int)(16 * dpiScale);
-                UpdateMainFormClientSize(baseW, clientH);
+                LayoutActiveTabAndFooter();
             }
             finally
             {
                 if (cardBattery != null) cardBattery.ResumeLayout(false);
                 if (cardPerformance != null) cardPerformance.ResumeLayout(false);
+                if (cardGameOpt != null) cardGameOpt.ResumeLayout(false);
+                if (cardThemeSettings != null) cardThemeSettings.ResumeLayout(false);
                 if (cardSettings != null) cardSettings.ResumeLayout(false);
                 this.ResumeLayout(true);
             }
 
-            if (selectedDevice != null)
-            {
-                // 严禁在此处触发全量硬件/托盘刷新，避免拖拽缩放时重复读写注册表与重绘托盘图标导致卡顿
-            }
-
             this.Invalidate(true);
+            if (openMouseSidebar != null) openMouseSidebar.Invalidate();
+            if (openMouseTabWell != null) openMouseTabWell.Invalidate();
+            if (openMouseSetupHero != null) openMouseSetupHero.Invalidate();
             if (cardBattery != null) cardBattery.Invalidate(true);
             if (cardPerformance != null) cardPerformance.Invalidate(true);
+            if (cardGameOpt != null) cardGameOpt.Invalidate(true);
+            if (cardThemeSettings != null) cardThemeSettings.Invalidate(true);
             if (cardSettings != null) cardSettings.Invalidate(true);
             if (!isUserSizingDrag) this.Update();
         }

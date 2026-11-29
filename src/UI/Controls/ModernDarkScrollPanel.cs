@@ -90,11 +90,11 @@ namespace RazerBatteryTray
             this.AutoScroll = false;
             this.DoubleBuffered = true;
             this.SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            this.BackColor = Color.FromArgb(25, 27, 34);
+            this.BackColor = UiTheme.Surface;
 
             contentPanel = new Panel();
             contentPanel.Location = new Point(0, 0);
-            contentPanel.BackColor = Color.FromArgb(25, 27, 34);
+            contentPanel.BackColor = UiTheme.Surface;
             contentPanel.AutoSize = false;
             contentPanel.Visible = false; // 默认使用纯双缓冲绘制引擎，消除子控件移动残影
             this.Controls.Add(contentPanel);
@@ -211,28 +211,28 @@ namespace RazerBatteryTray
 
                 bool isHeader = line.StartsWith("===") || line.StartsWith("[1.") || line.StartsWith("[2.") || line.StartsWith("[3.");
                 Font font = isHeader ? monoBold : monoRegular;
-                Color color = Color.FromArgb(215, 224, 240);
+                Color color = UiTheme.Text;
 
                 if (isHeader)
                 {
                     if (i > 0) curY += (int)(4 * currentDpiScale);
-                    color = Color.FromArgb(130, 200, 255);
+                    color = UiTheme.Text;
                 }
                 else if (line.Contains("[已识别]") || line.Contains(" OK "))
                 {
-                    color = Color.FromArgb(0, 226, 120);
+                    color = UiTheme.Ok;
                 }
                 else if (line.Contains("[未匹配内置驱动]"))
                 {
-                    color = Color.FromArgb(255, 196, 77);
+                    color = UiTheme.Warn;
                 }
                 else if (line.Contains("SKIPPED") || line.Contains("OPEN_FAIL") || line.Contains("NO_BATT") || line.Contains("NO_REPLY") || line.Contains("Error"))
                 {
-                    color = Color.FromArgb(255, 125, 138);
+                    color = UiTheme.Err;
                 }
                 else if (line.StartsWith("      - "))
                 {
-                    color = Color.FromArgb(148, 160, 182);
+                    color = UiTheme.Muted;
                 }
 
                 Size measured = TextRenderer.MeasureText(line, font, new Size(availW, 0), measureFlags);
@@ -349,7 +349,7 @@ namespace RazerBatteryTray
 
                 string drawText = isHeader ? raw : ("•  " + raw);
                 Font font = isHeader ? headerFont : bodyFont;
-                Color color = isHeader ? Color.FromArgb(240, 245, 255) : Color.FromArgb(195, 203, 220);
+                Color color = isHeader ? UiTheme.Text : UiTheme.Muted;
 
                 if (isHeader && i > 0 && !(displayItems[i - 1].StartsWith(ReleaseNotesService.VersionBannerPrefix)))
                 {
@@ -505,7 +505,7 @@ namespace RazerBatteryTray
 
             int trackX = clientW - scrollBarWidth - scrollBarMargin;
 
-            using (SolidBrush trackBrush = new SolidBrush(trackColor))
+            using (SolidBrush trackBrush = new SolidBrush(UiTheme.Well))
             {
                 using (GraphicsPath trackPath = ModernThemeHelper.GetRoundedRectangle(new Rectangle(trackX, 2, scrollBarWidth, clientH - 4), scrollBarWidth / 2))
                 {
@@ -516,9 +516,9 @@ namespace RazerBatteryTray
             Rectangle thumbRect = GetThumbRectangle();
             if (thumbRect.IsEmpty) return;
 
-            Color thumbColor = thumbColorNormal;
-            if (isDraggingThumb) thumbColor = thumbColorDrag;
-            else if (isThumbHovered) thumbColor = thumbColorHover;
+            Color thumbColor = UiTheme.Border;
+            if (isDraggingThumb) thumbColor = UiTheme.Primary;
+            else if (isThumbHovered) thumbColor = UiTheme.BorderStrong;
 
             using (SolidBrush thumbBrush = new SolidBrush(thumbColor))
             {
@@ -535,8 +535,8 @@ namespace RazerBatteryTray
             int radius = Math.Max(4, (int)(6 * currentDpiScale));
 
             using (GraphicsPath bgPath = ModernThemeHelper.GetRoundedRectangle(bannerRect, radius))
-            using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(26, 36, 36)))
-            using (Pen borderPen = new Pen(Color.FromArgb(42, 78, 66), 1))
+            using (SolidBrush bgBrush = new SolidBrush(UiTheme.Surface2))
+            using (Pen borderPen = new Pen(UiTheme.Border, 1))
             {
                 g.FillPath(bgBrush, bgPath);
                 g.DrawPath(borderPen, bgPath);
@@ -544,7 +544,7 @@ namespace RazerBatteryTray
 
             int barW = Math.Max(3, (int)(3 * currentDpiScale));
             int barPad = Math.Max(5, (int)(6 * currentDpiScale));
-            using (SolidBrush accentBrush = new SolidBrush(Color.FromArgb(0, 226, 120)))
+            using (SolidBrush accentBrush = new SolidBrush(UiTheme.Primary))
             {
                 g.FillRectangle(accentBrush, bannerRect.X + 1, bannerRect.Y + barPad, barW, Math.Max(6, bannerRect.Height - barPad * 2));
             }
@@ -552,7 +552,7 @@ namespace RazerBatteryTray
             int textLeft = bannerRect.X + barW + Math.Max(10, (int)(10 * currentDpiScale));
             Size verSize = TextRenderer.MeasureText(item.VersionTitle ?? "", item.Font);
             Rectangle verRect = new Rectangle(textLeft, bannerRect.Y, verSize.Width + 6, bannerRect.Height);
-            TextRenderer.DrawText(g, item.VersionTitle ?? "", item.Font, verRect, Color.FromArgb(240, 248, 255),
+            TextRenderer.DrawText(g, item.VersionTitle ?? "", item.Font, verRect, UiTheme.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
 
             if (!string.IsNullOrEmpty(item.VersionBadge))
@@ -567,11 +567,11 @@ namespace RazerBatteryTray
                 Rectangle pillRect = new Rectangle(pillX, pillY, pillW, pillH);
 
                 using (GraphicsPath pillPath = ModernThemeHelper.GetRoundedRectangle(pillRect, pillH / 2))
-                using (SolidBrush pillBrush = new SolidBrush(Color.FromArgb(0, 185, 86)))
+                using (SolidBrush pillBrush = new SolidBrush(UiTheme.Primary))
                 {
                     g.FillPath(pillBrush, pillPath);
                 }
-                TextRenderer.DrawText(g, item.VersionBadge, badgeFont, pillRect, Color.FromArgb(12, 24, 16),
+                TextRenderer.DrawText(g, item.VersionBadge, badgeFont, pillRect, UiTheme.OnPrimary,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
             }
 
@@ -579,7 +579,7 @@ namespace RazerBatteryTray
             {
                 Font dateFont = item.DateFont ?? item.Font;
                 Rectangle dateRect = new Rectangle(bannerRect.X, bannerRect.Y, bannerRect.Width - Math.Max(10, (int)(12 * currentDpiScale)), bannerRect.Height);
-                TextRenderer.DrawText(g, item.VersionDate, dateFont, dateRect, Color.FromArgb(148, 164, 178),
+                TextRenderer.DrawText(g, item.VersionDate, dateFont, dateRect, UiTheme.Faint,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
             }
         }

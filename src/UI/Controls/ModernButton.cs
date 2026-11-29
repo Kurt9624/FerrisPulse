@@ -33,6 +33,9 @@ namespace RazerBatteryTray
         public bool IsGearButton { get; set; }
         public bool IsInfoButton { get; set; }
         public bool IsCloseButton { get; set; }
+        public bool IsThemeToggleButton { get; set; }
+        public bool IsPriorityButton { get; set; }
+        public bool IsAddButton { get; set; }
         public Color TextColor
         {
             get { return this.ForeColor; }
@@ -89,12 +92,12 @@ namespace RazerBatteryTray
 
             if (IsGearButton)
             {
-                Color iconColor = isPressed ? Color.FromArgb(0, 229, 255) : (isHovered ? Color.White : ForeColor);
+                Color iconColor = isPressed ? UiTheme.Text : (isHovered ? UiTheme.Text : ForeColor);
                 DrawGearIcon(g, rect, iconColor);
             }
             else if (IsInfoButton)
             {
-                Color iconColor = isPressed ? Color.FromArgb(200, 205, 215) : (isHovered ? Color.White : ForeColor);
+                Color iconColor = isPressed ? UiTheme.Muted : (isHovered ? UiTheme.Text : ForeColor);
                 DrawInfoIcon(g, rect, iconColor);
             }
             else if (IsCloseButton)
@@ -102,10 +105,97 @@ namespace RazerBatteryTray
                 Color iconColor = (isPressed || isHovered) ? Color.White : ForeColor;
                 DrawCloseIcon(g, rect, iconColor);
             }
+            else if (IsThemeToggleButton)
+            {
+                Color iconColor = isHovered ? UiTheme.Text : ForeColor;
+                DrawThemeIcon(g, rect, iconColor);
+            }
+            else if (IsPriorityButton)
+            {
+                Color iconColor = isHovered ? UiTheme.Text : ForeColor;
+                DrawPriorityIcon(g, rect, iconColor);
+            }
+            else if (IsAddButton)
+            {
+                Color iconColor = isHovered ? UiTheme.Text : ForeColor;
+                DrawAddIcon(g, rect, iconColor);
+            }
             else if (!string.IsNullOrEmpty(Text))
             {
                 TextRenderer.DrawText(g, Text, Font, ClientRectangle, ForeColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            }
+        }
+
+        private void DrawThemeIcon(Graphics g, Rectangle bounds, Color color)
+        {
+            float cx = bounds.X + bounds.Width / 2f;
+            float cy = bounds.Y + bounds.Height / 2f;
+            float dim = Math.Min(bounds.Width, bounds.Height);
+            float stroke = Math.Max(1.4f, dim * 0.048f);
+
+            using (Pen pen = new Pen(color, stroke))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                if (UiTheme.IsLightMode)
+                {
+                    // Crescent moon icon (switch to dark)
+                    float r = dim * 0.22f;
+                    g.DrawArc(pen, cx - r, cy - r, r * 2f, r * 2f, 45f, 240f);
+                    g.DrawArc(pen, cx - r * 0.35f, cy - r * 1.05f, r * 1.45f, r * 1.45f, 95f, 130f);
+                }
+                else
+                {
+                    // Minimalist sun icon (switch to light)
+                    float r = dim * 0.13f;
+                    g.DrawEllipse(pen, cx - r, cy - r, r * 2f, r * 2f);
+                    float r1 = dim * 0.21f;
+                    float r2 = dim * 0.28f;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        double ang = i * Math.PI / 4.0;
+                        float ca = (float)Math.Cos(ang);
+                        float sa = (float)Math.Sin(ang);
+                        g.DrawLine(pen, cx + r1 * ca, cy + r1 * sa, cx + r2 * ca, cy + r2 * sa);
+                    }
+                }
+            }
+        }
+
+        private void DrawPriorityIcon(Graphics g, Rectangle bounds, Color color)
+        {
+            float cx = bounds.X + bounds.Width / 2f;
+            float cy = bounds.Y + bounds.Height / 2f;
+            float dim = Math.Min(bounds.Width, bounds.Height);
+            float halfW = dim * 0.22f;
+            float dy = dim * 0.15f;
+            float stroke = Math.Max(1.5f, dim * 0.052f);
+
+            using (Pen pen = new Pen(color, stroke))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                g.DrawLine(pen, cx - halfW, cy - dy, cx + halfW, cy - dy);
+                g.DrawLine(pen, cx - halfW, cy, cx + halfW * 0.65f, cy);
+                g.DrawLine(pen, cx - halfW, cy + dy, cx + halfW * 0.30f, cy + dy);
+            }
+        }
+
+        private void DrawAddIcon(Graphics g, Rectangle bounds, Color color)
+        {
+            float cx = bounds.X + bounds.Width / 2f;
+            float cy = bounds.Y + bounds.Height / 2f;
+            float dim = Math.Min(bounds.Width, bounds.Height);
+            float half = dim * 0.21f;
+            float stroke = Math.Max(1.6f, dim * 0.054f);
+
+            using (Pen pen = new Pen(color, stroke))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                g.DrawLine(pen, cx - half, cy, cx + half, cy);
+                g.DrawLine(pen, cx, cy - half, cx, cy + half);
             }
         }
 

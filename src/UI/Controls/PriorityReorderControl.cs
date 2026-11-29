@@ -49,7 +49,7 @@ namespace RazerBatteryTray
         {
             ActiveTraySlotCount = 1;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.FromArgb(18, 19, 23);
+            BackColor = UiTheme.Bg;
             DoubleBuffered = true;
 
             animTimer = new Timer();
@@ -430,7 +430,7 @@ namespace RazerBatteryTray
                 float railFade = Math.Min(1.0f, Math.Max(0.0f, (p - 0.15f) / 0.85f));
                 Color dragAccent = (draggedIndex >= 0 && draggedIndex < Items.Count)
                     ? Items[draggedIndex].AccentColor
-                    : Color.FromArgb(0, 230, 118);
+                    : UiTheme.Primary;
 
                 for (int i = 0; i < Items.Count; i++)
                 {
@@ -453,7 +453,7 @@ namespace RazerBatteryTray
                     }
                     else
                     {
-                        Color idleTextCol = BlendColor(BackColor, Color.FromArgb(148, 160, 184), railFade);
+                        Color idleTextCol = BlendColor(BackColor, UiTheme.Muted, railFade);
                         using (var railFont = DpiScaleHelper.CreateScaledFont("Segoe UI", 11.5F, FontStyle.Bold, DpiScale))
                         {
                             TextRenderer.DrawText(g, (i + 1).ToString(), railFont, slotRankRect, idleTextCol,
@@ -473,11 +473,11 @@ namespace RazerBatteryTray
                     Rectangle slotRect = new Rectangle(drawCardX, slotY, drawCardW, itemH);
                     Color accentRef = (draggedIndex >= 0 && draggedIndex < Items.Count)
                         ? Items[draggedIndex].AccentColor
-                        : Color.FromArgb(0, 230, 118);
-                    Color slotPenCol = Color.FromArgb(95, accentRef);
+                        : UiTheme.Primary;
+                    Color slotPenCol = Color.FromArgb(110, accentRef);
                     using (var slotPath = RoundedCard.GetRoundedRectangle(slotRect, slotR))
                     {
-                        using (var slotBrush = new SolidBrush(Color.FromArgb(18, 22, 30)))
+                        using (var slotBrush = new SolidBrush(UiTheme.Well))
                         {
                             g.FillPath(slotBrush, slotPath);
                         }
@@ -549,23 +549,23 @@ namespace RazerBatteryTray
                 }
             }
 
-            Color cardBg = isElevated ? Color.FromArgb(34, 38, 50) : Color.FromArgb(25, 27, 34);
-            Color borderCol = isElevated ? item.AccentColor : Color.FromArgb(42, 46, 58);
+            Color cardBg = isElevated ? UiTheme.Surface3 : UiTheme.Surface2;
+            Color borderCol = isElevated ? UiTheme.Primary : UiTheme.Border;
 
             using (var path = RoundedCard.GetRoundedRectangle(rect, r))
             {
                 using (var brush = new SolidBrush(cardBg)) g.FillPath(brush, path);
-                using (var pen = new Pen(borderCol, isElevated ? 1.8f : 1.0f)) g.DrawPath(pen, path);
+                using (var pen = new Pen(borderCol, isElevated ? 1.5f : 1.0f)) g.DrawPath(pen, path);
             }
 
-            // 0. Embedded pure-white single digit & hairline divider (aligned identically to rail digit; fades out during split)
+            // 0. Embedded single digit & hairline divider (aligned identically to rail digit; fades out during split)
             float p = dragSplitProgress;
             if (!isActivelyDragged && p < 0.65f)
             {
                 float embedVis = Math.Max(0.0f, 1.0f - (p / 0.55f));
                 int rankX = x + (int)(7 * DpiScale);
                 int rankW = (int)(22 * DpiScale);
-                Color rankCol = BlendColor(cardBg, Color.FromArgb(240, 245, 255), embedVis);
+                Color rankCol = BlendColor(cardBg, UiTheme.Text, embedVis);
                 using (var rankFont = DpiScaleHelper.CreateScaledFont("Segoe UI", 11.5F, FontStyle.Bold, DpiScale))
                 {
                     Rectangle rankRect = new Rectangle(rankX, y, rankW, h);
@@ -575,12 +575,8 @@ namespace RazerBatteryTray
 
                 int sepX = rankX + rankW + (int)(8 * DpiScale);
                 int sepMarginY = (int)(14 * DpiScale);
-                int sepAlpha = isElevated
-                    ? Math.Max(0, Math.Min(255, (int)(70 * embedVis)))
-                    : Math.Max(0, Math.Min(255, (int)(255 * embedVis)));
-                Color sepCol = isElevated
-                    ? Color.FromArgb(sepAlpha, 255, 255, 255)
-                    : Color.FromArgb(sepAlpha, 44, 50, 66);
+                int sepAlpha = Math.Max(0, Math.Min(255, (int)(255 * embedVis)));
+                Color sepCol = Color.FromArgb(sepAlpha, UiTheme.Border);
                 using (var sepPen = new Pen(sepCol, 1.0f))
                 {
                     g.DrawLine(sepPen, sepX, y + sepMarginY, sepX, y + h - sepMarginY);
@@ -601,7 +597,7 @@ namespace RazerBatteryTray
             int barH = Math.Max(1, (int)(2 * DpiScale));
             int barGap = Math.Max(2, (int)(3 * DpiScale));
             int gripStartY = y + (h - (barH * 3 + barGap * 2)) / 2;
-            Color gripColor = isElevated ? item.AccentColor : Color.FromArgb(110, 120, 140);
+            Color gripColor = isElevated ? UiTheme.Primary : UiTheme.Faint;
             using (var gripBrush = new SolidBrush(gripColor))
             {
                 for (int b = 0; b < 3; b++)
@@ -623,13 +619,13 @@ namespace RazerBatteryTray
             if (isDelHovered)
             {
                 using (var delPath = RoundedCard.GetRoundedRectangle(delRect, Math.Max(2, (int)(5 * DpiScale))))
-                using (var delBg = new SolidBrush(Color.FromArgb(45, 255, 82, 82)))
+                using (var delBg = new SolidBrush(Color.FromArgb(40, UiTheme.Err)))
                 {
                     g.FillPath(delBg, delPath);
                 }
             }
 
-            Color xCol = isDelHovered ? Color.FromArgb(255, 100, 100) : Color.FromArgb(100, 115, 135);
+            Color xCol = isDelHovered ? UiTheme.Err : UiTheme.Faint;
             float penW = Math.Max(1.3f, 2.0f * DpiScale);
             using (var xPen = new Pen(xCol, penW))
             {
@@ -647,7 +643,7 @@ namespace RazerBatteryTray
             if (isSwHovered)
             {
                 using (var swHoverPath = RoundedCard.GetRoundedRectangle(new Rectangle(swX, swY, swW, swW), Math.Max(3, swW / 2)))
-                using (var swHoverBg = new SolidBrush(Color.FromArgb(40, 255, 255, 255)))
+                using (var swHoverBg = new SolidBrush(Color.FromArgb(30, UiTheme.Text)))
                 {
                     g.FillPath(swHoverBg, swHoverPath);
                 }
@@ -662,7 +658,7 @@ namespace RazerBatteryTray
             }
             Color ringColor = (!item.LinkTrayColorToTheme && outerTrayCol.ToArgb() != item.AccentColor.ToArgb())
                 ? outerTrayCol
-                : Color.FromArgb(140, 255, 255, 255);
+                : UiTheme.BorderStrong;
             using (var ringPen = new Pen(ringColor, Math.Max(1.2f, 1.5f * DpiScale)))
             {
                 g.DrawEllipse(ringPen, dotX, dotY, dotD, dotD);
@@ -676,17 +672,17 @@ namespace RazerBatteryTray
             if (!item.IsConnected)
             {
                 battStr = item.Battery > 0 ? (item.Battery + "% 离线") : "离线";
-                battColor = Color.FromArgb(140, 145, 155);
+                battColor = UiTheme.Faint;
             }
             else if (item.IsSleeping)
             {
                 battStr = item.Battery > 0 ? (item.Battery + "% 待机") : "待机";
-                battColor = Color.FromArgb(120, 150, 195);
+                battColor = UiTheme.Muted;
             }
             else
             {
                 battStr = item.Battery > 0 ? (item.Battery + "%") : "--";
-                battColor = item.AccentColor;
+                battColor = UiTheme.Text;
             }
             int battX = lastRightX;
             using (var battFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.8F, FontStyle.Bold, DpiScale))
@@ -704,7 +700,7 @@ namespace RazerBatteryTray
             using (var nameFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 9.2F, FontStyle.Bold, DpiScale))
             {
                 Rectangle nameRect = new Rectangle(nameX, y, maxNameW, h);
-                TextRenderer.DrawText(g, item.Name ?? "", nameFont, nameRect, Color.FromArgb(240, 245, 255),
+                TextRenderer.DrawText(g, item.Name ?? "", nameFont, nameRect, UiTheme.Text,
                     TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             }
         }

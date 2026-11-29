@@ -20,6 +20,22 @@ namespace RazerBatteryTray
 {
     public static class HardwareCommandBus
     {
+        public const string ActionCompetitiveMode = "competitive_mode";
+        public const string ActionHyperMode = "hyper_mode";
+        public const string ActionSpeedClick = "speed_click";
+        public const string ActionLod = "lod_height";
+
+        private static volatile bool isCommunicationPaused = false;
+        /// <summary>
+        /// 全局硬件通信暂停开关（释放外设给官方 WebHID 网页驱动使用，如 CRDRAKO PANEL）。
+        /// 开启后立即拦截所有读写与快速轮询，不再打开任何 HID 句柄。
+        /// </summary>
+        public static bool IsCommunicationPaused
+        {
+            get { return isCommunicationPaused; }
+            set { isCommunicationPaused = value; }
+        }
+
         public static bool DisableHardwareWriteForTesting { get; set; }
 
         public static bool IsHardwareSandboxActive
@@ -89,7 +105,7 @@ namespace RazerBatteryTray
             dpiY = 0;
             stage = 0;
             count = 0;
-            if (dev == null) return false;
+            if (dev == null || isCommunicationPaused) return false;
 
             IHardwareDriver drv = HardwareDriverRegistry.ResolveDriver(dev);
             if (drv == null) return false;
@@ -109,7 +125,7 @@ namespace RazerBatteryTray
 
         public static bool SetDpi(MouseBatteryInfo dev, int dpiX, int dpiY, int stage)
         {
-            if (dev == null) return false;
+            if (dev == null || isCommunicationPaused) return false;
 
             IHardwareDriver drv = HardwareDriverRegistry.ResolveDriver(dev);
             if (drv == null) return false;
@@ -138,7 +154,7 @@ namespace RazerBatteryTray
 
         public static bool UpdateHardwareStages(MouseBatteryInfo dev, int activeStage, int[] stagesX, int[] stagesY)
         {
-            if (dev == null || stagesX == null || stagesX.Length == 0) return false;
+            if (dev == null || isCommunicationPaused || stagesX == null || stagesX.Length == 0) return false;
 
             IHardwareDriver drv = HardwareDriverRegistry.ResolveDriver(dev);
             if (drv == null) return false;
@@ -176,7 +192,7 @@ namespace RazerBatteryTray
 
         public static bool SetPollingRate(MouseBatteryInfo dev, int rateHz)
         {
-            if (dev == null || rateHz <= 0) return false;
+            if (dev == null || isCommunicationPaused || rateHz <= 0) return false;
 
             IHardwareDriver drv = HardwareDriverRegistry.ResolveDriver(dev);
             if (drv == null) return false;
@@ -201,9 +217,55 @@ namespace RazerBatteryTray
             }
         }
 
-        public static bool SyncCustomActions(MouseBatteryInfo dev)
+        public static bool SetCompetitiveMode(MouseBatteryInfo dev, bool enabled)
         {
             if (dev == null) return false;
+            bool ok = ExecuteCustomAction(dev, ActionCompetitiveMode, enabled ? 1 : 0);
+            if (ok)
+            {
+                dev.CompetitiveMode = enabled;
+            }
+            return ok;
+        }
+
+        public static bool SetHyperMode(MouseBatteryInfo dev, bool enabled)
+        {
+            if (dev == null) return false;
+            bool ok = ExecuteCustomAction(dev, ActionHyperMode, enabled ? 1 : 0);
+            if (ok)
+            {
+                dev.HyperMode = enabled;
+            }
+            return ok;
+        }
+
+        public static bool SetSpeedClick(MouseBatteryInfo dev, bool slot1, bool slot2)
+        {
+            if (dev == null) return false;
+            int mask = (slot1 ? 1 : 0) | (slot2 ? 2 : 0);
+            bool ok = ExecuteCustomAction(dev, ActionSpeedClick, mask);
+            if (ok)
+            {
+                dev.SpeedClickSlot1 = slot1;
+                dev.SpeedClickSlot2 = slot2;
+            }
+            return ok;
+        }
+
+        public static bool SetLod(MouseBatteryInfo dev, int lodTenthsMm)
+        {
+            if (dev == null || lodTenthsMm <= 0) return false;
+            bool ok = ExecuteCustomAction(dev, ActionLod, lodTenthsMm);
+            if (ok)
+            {
+                dev.LodTenthsMm = lodTenthsMm;
+            }
+            return ok;
+        }
+
+        public static bool SyncCustomActions(MouseBatteryInfo dev)
+        {
+            if (dev == null || isCommunicationPaused) return false;
             IHardwareDriver drv = HardwareDriverRegistry.ResolveDriver(dev);
             if (drv == null) return false;
             if (ShouldBlockBuiltInWriteInSandbox(drv, dev)) return false;
@@ -223,7 +285,7 @@ namespace RazerBatteryTray
 
         public static bool ExecuteCustomAction(MouseBatteryInfo dev, string actionId, int value)
         {
-            if (dev == null || string.IsNullOrEmpty(actionId)) return false;
+            if (dev == null || isCommunicationPaused || string.IsNullOrEmpty(actionId)) return false;
             IHardwareDriver drv = HardwareDriverRegistry.ResolveDriver(dev);
             if (drv == null) return false;
             if (ShouldBlockBuiltInWriteInSandbox(drv, dev)) return false;

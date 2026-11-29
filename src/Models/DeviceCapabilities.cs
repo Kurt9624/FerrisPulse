@@ -26,6 +26,11 @@ namespace RazerBatteryTray
         public bool SupportsDpiStages { get; set; }
         public bool SupportsXyIndependence { get; set; }
         public bool SupportsPollingRate { get; set; }
+        public bool SupportsCompetitiveMode { get; set; }
+        public bool SupportsHyperMode { get; set; }
+        public bool SupportsSpeedClick { get; set; }
+        public bool SupportsLod { get; set; }
+        public int[] SupportedLodTenthsMm { get; set; }
         public bool SupportsHardwareDpiMonitor { get; set; }
         public bool SupportsFastDpiMonitor
         {
@@ -64,6 +69,11 @@ namespace RazerBatteryTray
             SupportsDpiStages = false;
             SupportsXyIndependence = false;
             SupportsPollingRate = false;
+            SupportsCompetitiveMode = false;
+            SupportsHyperMode = false;
+            SupportsSpeedClick = false;
+            SupportsLod = false;
+            SupportedLodTenthsMm = null;
             SupportsHardwareDpiMonitor = false;
             MinDpi = 100;
             MaxDpi = 30000;

@@ -54,6 +54,7 @@ D:\FerrisPulse · 灵脉\
     │   ├── VgnN75ProHelper.cs   [VGN N75 PRO (320F:5088) 产品串隔离电量驱动]
     │   ├── CorsairDeviceHelper.cs [美商海盗船 HS80 MAX (1B1C:0A97/0A96) Bragi 协议]
     │   ├── CorsairDeviceHelper.Mouse.cs [美商海盗船 M75 AIR (1B1C:1BDC) Bragi 65B 鼠标驱动]
+    │   ├── CrdrakoDeviceHelper.cs [CRDRAKO KO-ONE (373E:006A 有线 / 006B 2.4G 8K) CompX 64B Feature 新协议、XY 独立 5 档 DPI、8K 回报率、Hyper Mode、Speed Click 双键与 LOD]
     │   ├── MchoseGMouseHelper.cs [迈从 G7 (A8A5:2255) WebHID 65B 鼠标协议]
     │   ├── MoondropDeviceHelper.cs [水月雨 GM-01 PRO (35D8:0133) HID 识别与状态管理]
     │   ├── LeobogDeviceHelper.cs [LEOBOG GM5 PRO (04F3:026F) 32B 状态帧引擎]

@@ -1,4 +1,4 @@
-﻿// ⚠️ AI 维护准则 (AI MAINTENANCE DIRECTIVE - DO NOT REMOVE) ⚠️
+// ⚠️ AI 维护准则 (AI MAINTENANCE DIRECTIVE - DO NOT REMOVE) ⚠️
 
 // 1. 目标平台与编译规范：严格维持 C# 5.0 语法标准与 .NET Framework 4.0 兼容性。严禁引入任何第三方包或依赖。
 
@@ -133,11 +133,11 @@ namespace RazerBatteryTray
             {
                 isUserSizingDrag = true;
                 NativeMethods.RECT rc = (NativeMethods.RECT)Marshal.PtrToStructure(m.LParam, typeof(NativeMethods.RECT));
-                int edge = m.WParam.ToInt32();
+                int edge = unchecked((int)m.WParam.ToInt64());
 
                 int frameW = Math.Max(0, this.Width - this.ClientSize.Width);
                 int frameH = Math.Max(0, this.Height - this.ClientSize.Height);
-                int baseClientW = 486;
+                int baseClientW = 880;
                 int baseClientH = GetCurrentBaseClientHeight();
 
                 int reqClientW = (rc.Right - rc.Left) - frameW;
@@ -242,7 +242,7 @@ namespace RazerBatteryTray
 
             {
 
-                int newDpiX = m.WParam.ToInt32() & 0xFFFF;
+                int newDpiX = unchecked((int)m.WParam.ToInt64()) & 0xFFFF;
 
                 float newScale = newDpiX / 96.0f;
 
@@ -276,7 +276,7 @@ namespace RazerBatteryTray
 
             {
 
-                int wp = m.WParam.ToInt32();
+                int wp = unchecked((int)m.WParam.ToInt64());
 
                 if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE || wp == DBT_DEVNODES_CHANGED)
 
@@ -402,7 +402,7 @@ namespace RazerBatteryTray
                     {
                         if (this.IsHandleCreated && !this.IsDisposed)
                         {
-                            this.BeginInvoke(new Action(() => EnableMouseWakeDetector(enable)));
+                            this.SafeBeginInvoke(new Action(() => EnableMouseWakeDetector(enable)));
                         }
                     }
                     catch { }
@@ -676,7 +676,7 @@ namespace RazerBatteryTray
                 isPassiveWakePollingQueued = false;
                 try
                 {
-                    this.BeginInvoke(new Action(() => RefreshBatteryStatus(false)));
+                    this.SafeBeginInvoke(new Action(() => RefreshBatteryStatus(false)));
                 }
                 catch { }
             });
@@ -799,7 +799,7 @@ namespace RazerBatteryTray
             if (System.Threading.Interlocked.CompareExchange(ref pendingWakeUiRefresh, 1, 0) != 0) return;
             try
             {
-                this.BeginInvoke(new Action(delegate
+                this.SafeBeginInvoke(new Action(delegate
                 {
                     System.Threading.Interlocked.Exchange(ref pendingWakeUiRefresh, 0);
                     MouseBatteryInfo t = pendingWakeUiTarget;
@@ -1126,8 +1126,6 @@ namespace RazerBatteryTray
             InvalidateMouseWakeCache();
 
             NuphyDeviceHelper.CachedCommandPath = null;
-            // [P1] 拓扑已变化：立刻作废扫描代次的 HID 枚举快照
-            HidTransport.NotifyTopologyChanged();
 
             if (deviceChangeTimer1 == null)
 
@@ -1184,11 +1182,8 @@ namespace RazerBatteryTray
 
 
         private void ApplyModernWin11Theme()
-
         {
-
-            ModernThemeHelper.ApplyModernWin11Theme(this.Handle);
-
+            ModernThemeHelper.ApplyModernWin11Theme(this.Handle, UiTheme.IsLightMode);
         }
 
 

@@ -101,11 +101,9 @@
 - **ATK A87 PRO 三模键盘 (`373B:111F`, `AtkA87ProHelper.cs`, PR #93, 贡献者 `@gallopcsy`)**:
   - `UsagePage 0xFF60 / Usage 0x0061` 33 字节中断端点（禁在 `WriteReport` 前 `DrainReports`，写超时需 `400ms`）。
   - 查询 `00 02 96 24`，回复 `00 02 96 24 <pct> <status>`（`status & 0x01` 为充电标志；`pct==0 && status==0` 为休眠帧须丢弃）。`UniversalGamingDeviceHelper` 按 `pid_111f` 排除。
-- **VXE 蜻蜓 R1 星闪版 (`373B:1216` 接收器 / `373B:124C` 有线 USB, `VxeNearLinkDeviceHelper.cs`, 贡献者 “冻干咸鱼”)**:
-  - `UsagePage 0xFF05 / Usage 0x0001` 64 字节厂商端点（`WriteFile`/`ReadFile` 单读通道会话复用），走 **BITMOUSE 63B 帧 + Report ID `0x08`**（逆向自 ATK HUB 3.2.30~3.2.34）。
-  - 报文布局：`[0]=0x08`, `[1]=sum([2..63])&0xFF`, `[2]=0x72`, `[3]=paramLen`, `[4]=sn`, `[5]=target(0x01)`, `[6]=cmdId`, `[7]=cmdLen`, `[8..]=body`。
-  - 已验证指令：`cmd 0x07` 返回 `rx[1]=0x72, rx[5]=0x07, rx[7]=pct(0..100), rx[8..9]=mV(LE)`；`cmd 0x0F` 返回 `rx[7]!=0` 为充电标志；`cmd 0x17`（`seq=0x01+0x0A*n`）连续 6×10B 流拼包读取板载 DPI 表与每档 4B `[B,G,R,A]` 灯色；`cmd 0x02` 写单档 XY DPI 并原样回填灯色（读不到灯色严禁盲写默认红）；`cmd 0x01` 降序写回报率（`125->3, 250->2, 500->1, 1000->0`）；`cmd 0x17 + key 0x4A` / `cmd 0x1F` (`0x00` 基础 / `0x04` 绝鲨竞技) 读写竞技固件；物理切档主动上报帧 `frame[0]=0x08, frame[2]=0x73, frame[6..7]=X, frame[8..9]=Y`。
-  - 并在 `UniversalGamingDeviceHelper` 按 `pid_1216` 与 `pid_124c` 隔离；插线态 `373B:124C` 在线时短路跳过静音接收器探测并直显 `"有线 USB"` 供电态。
+- **VXE 蜻蜓 R1 星闪版 (`373B:1216`, `VxeNearLinkDeviceHelper.cs`, 贡献者 “冻干咸鱼”)**:
+  - `UsagePage 0xFF05 / Usage 0x0001` 64 字节厂商端点（`HidD_SetOutputReport` 下发 + OVERLAPPED `ReadFile` 读取），走 **BITMOUSE 63B 帧 + Report ID `0x08`**（逆向自 ATK HUB 3.2.30 `app.asar`）。
+  - 报文布局：`[0]=0x08`, `[1]=sum([2..63])&0xFF`, `[2]=0x72`, `[3]=2`, `[4]=sn`, `[5]=target(0x01)`, `[6]=cmdId`, `[7]=1`；`cmd 7` 返回 `rx[1]=0x72, rx[5]=0x07, rx[7]=pct(0..100), rx[8..9]=mV(LE)`，`cmd 15 (0x0F)` 返回 `rx[7]!=0` 为充电标志；`SupportsDpi = false`、`SupportsPollingRate = false`，并在 `UniversalGamingDeviceHelper` 按 `pid_1216` 隔离。
 - **ATK Phantom Ultimate (`373B:12CD`, `AtkPhantomDeviceHelper.cs`, PR #101, 贡献者 `@ertutio`)**:
   - 共享 Nano 接收器 `UsagePage 0xFF05 / Usage 0x0001` 64 字节厂商端点；先发送 BITMOUSE `0x4A` 确认下游 `CID=1 / MID=10|21`，再发 `0x07`/`0x0F` 读取电量与充电状态（等待有效响应忽略非匹配通知帧）；`UniversalGamingDeviceHelper` 按 `pid_12cd` 排除。
 
@@ -211,6 +209,18 @@
 - **引擎二 (Beken / ATK / Endgame Gear 16/17B `0x08 0x04`)**: `0x55` 互补校验和，解析电量、充电与毫伏电压。
 - **引擎三 (Vaxee 64B Feature `0x0E 0xA5`)**: Page `0x0B` 电量（`raw * 5%`）、Page `0x10` 充电状态。
 - **引擎四 (怒喵 Angry Miao 62B RACE Feature `0x14`)**: 指令 `0x30CF` 读取 `AM Infinity .97` 电量与充放电状态。
+
+### 1.8b CRDRAKO KO-ONE (`373E:006A` 有线 / `373E:006B` 2.4G 8K, `CrdrakoDeviceHelper.cs`)
+- **协议来源**: 官方网页驱动 (`https://panel.crdrako.com/` `Config/env-models.json` 与前端 JS 实证)，基于 CompX 64B Feature Report (`IsNewProtocol = 1`, Report ID `0x00`，Win32 下为 65 字节；`UniversalGamingDeviceHelper` 按 `373E:006A/006B` 精确排除隔离)。
+- **设备 ID 分流**: USB 有线 (`0x006A`) 的 `WiredDeviceID = 0x00`；2.4G 8K 接收器 (`0x006B`) 下发鼠标指令用 `0x02`，查询接收器配对鼠标 PID (`0x8B`) 用 `0x01`。双形态合并至规范 `DeviceId = CRDRAKO:373E:006B` 与 `PhysicalUnitId = CRDRAKO:373E:KO-ONE`，有线优先于 2.4G 接收器。
+- **核心帧偏移（去除前导 `0x00` 后的 64B 载荷 `d[0..63]`，轮询 `GetFeature` 跳过 `0xA0` 等待帧直至 `d[0]==0xA1/0x02`）**:
+  - 固件版本 / 在线检测：`d[2]=devId, d[3]=0x10, d[5]=0x81` → `d[6..9]` 全 0 判休眠/离线；
+  - 电量与充电：`d[2]=devId, d[3]=0x02, d[5]=0x83` → `d[0]==0xA1 && d[3]==0x02 && d[5]==0x83` 时 `d[6]` 充电标志 (`0/1`)、`d[7]` 电量 (`1..100`)；
+  - 当前 Profile ID：`0x85` 读 / `0x05` 写，`d[6]=profileId`（1-based，新协议 DPI 与回报率读写均在 `d[6]` 携带 `profileId`）；
+  - 回报率（`d[4]=0x01`, `0x80` 读 / `0x00` 写，`d[6]=profileId, d[7]=code`）：`125→0x08`, `250→0x04`, `500→0x02`, `1000→0x01`（读回 `0x10` 归一为 1000Hz）, `2000→0x20`, `4000→0x40`, `8000→0x80`；
+  - DPI 档位表（`d[4]=0x01`, `0x81` 读 / `0x01` 写）：`d[7]=count(1..5)`，`d[8..]` 每档 4 字节大端 `[X_hi, X_lo, Y_hi, Y_lo]`（50~30,000 DPI，50 步进）；当前激活档 `0x82` 读 / `0x02` 写；XY 独立开关 `0x8D` 读 / `0x0D` 写；
+  - 竞技模式（`CompetitiveMode` / `getFixedFPSState` / `setFixedFPSState`，≥20000FPS 静态帧率扫描，兼容 2K/4K/8K）：`d[4]=0x01`，`0x93` 读 / `0x13` 写，`d[6]=profileId`，`d[7]=0x01(开)/0x00(关)`；
+  - 静默高度（`LOD` / `getLOD` / `setLOD`，PAW3950 传感器档位 `0.7;1;2`）：`d[4]=0x01`，`0x88` 读 / `0x08` 写，`d[6]=profileId`，`d[7]` 编码规则为 `val >= 1 ? val : (val*10 | 0x80)`，即 `0.7mm→0x87`、`1mm→0x01`、`2mm→0x02`。
 
 ---
 

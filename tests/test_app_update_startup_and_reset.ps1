@@ -316,52 +316,16 @@ Invoke-TestCase "5. 内嵌历代日志、用户化文案、下载校验与 Chang
         $histSmall.Dispose(); $histNorm.Dispose(); $updSmall.Dispose(); $updNorm.Dispose()
     }
 
-    # AboutForm 单按钮三态流转验证 (检查更新 -> 查看更新 -> 更新日志 [最新 / 失败])
+    # AboutForm 在线检查更新入口已移除/隐藏验证
     $tAbout = $asm.GetType("RazerBatteryTray.AboutForm", $true)
-    $origPending = $tUpd.GetProperty("PendingUpdate", $BF).GetValue($null, $null)
-    $origChecked = $tUpd.GetProperty("HasCompletedCheck", $BF).GetValue($null, $null)
-    $origOk = $tUpd.GetProperty("LastCheckSucceeded", $BF).GetValue($null, $null)
+    $ab = [Activator]::CreateInstance($tAbout, @([float]1.0))
     try {
-        $tUpd.GetProperty("PendingUpdate", $BF).SetValue($null, $null, $null)
-        $tUpd.GetProperty("HasCompletedCheck", $BF).SetValue($null, $false, $null)
-        $tUpd.GetProperty("LastCheckSucceeded", $BF).SetValue($null, $false, $null)
-
-        $ab = [Activator]::CreateInstance($tAbout, @([float]1.0))
-        try {
-            $btnChk = $tAbout.GetField("btnCheckUpdate", $BF).GetValue($ab)
-            $lblSt = $tAbout.GetField("lblUpdateStatus", $BF).GetValue($ab)
-            $mSyncBtn = $tAbout.GetMethod("UpdateAboutUpdateButtonState", $BF)
-
-            # 1) 未检查过 -> 检查更新
-            Assert-Equal "检查更新" $btnChk.Text "About button before check"
-
-            # 2) 有新版本 -> 查看更新
-            $newerUpd = [Activator]::CreateInstance($tInfo)
-            $newerUpd.LatestVersion = "9.9.9"
-            $tUpd.GetProperty("HasCompletedCheck", $BF).SetValue($null, $true, $null)
-            $tUpd.GetProperty("LastCheckSucceeded", $BF).SetValue($null, $true, $null)
-            $tUpd.GetProperty("PendingUpdate", $BF).SetValue($null, $newerUpd, $null)
-            $mSyncBtn.Invoke($ab, @()) | Out-Null
-            Assert-Equal "查看更新" $btnChk.Text "About button when newer version available"
-
-            # 3) 已检查且为最新版 -> 更新日志
-            $tUpd.GetProperty("PendingUpdate", $BF).SetValue($null, $null, $null)
-            $tUpd.GetProperty("HasCompletedCheck", $BF).SetValue($null, $true, $null)
-            $tUpd.GetProperty("LastCheckSucceeded", $BF).SetValue($null, $true, $null)
-            $mSyncBtn.Invoke($ab, @()) | Out-Null
-            Assert-Equal "更新日志" $btnChk.Text "About button when up-to-date"
-
-            # 4) 检查失败 -> 更新日志 + 失败提示
-            $tUpd.GetProperty("LastCheckSucceeded", $BF).SetValue($null, $false, $null)
-            $mSyncBtn.Invoke($ab, @()) | Out-Null
-            Assert-Equal "更新日志" $btnChk.Text "About button when check failed"
-            Assert-True ($lblSt.Text -match "失败") "About status reflects check failure"
-        } finally { $ab.Dispose() }
-    } finally {
-        $tUpd.GetProperty("PendingUpdate", $BF).SetValue($null, $origPending, $null)
-        $tUpd.GetProperty("HasCompletedCheck", $BF).SetValue($null, $origChecked, $null)
-        $tUpd.GetProperty("LastCheckSucceeded", $BF).SetValue($null, $origOk, $null)
-    }
+        $cardUpd = $tAbout.GetField("cardUpdate", $BF).GetValue($ab)
+        $btnChk = $tAbout.GetField("btnCheckUpdate", $BF).GetValue($ab)
+        $mGetStateAbout = [System.Windows.Forms.Control].GetMethod("GetState", [System.Reflection.BindingFlags]"NonPublic,Instance")
+        Assert-True (-not [bool]$mGetStateAbout.Invoke($cardUpd, @(2))) "AboutForm hides cardUpdate"
+        Assert-True (-not [bool]$mGetStateAbout.Invoke($btnChk, @(2))) "AboutForm hides btnCheckUpdate"
+    } finally { $ab.Dispose() }
 }
 
 Write-Host "`nALL APP UPDATE, STARTUP & RESET TESTS PASSED." -ForegroundColor Green

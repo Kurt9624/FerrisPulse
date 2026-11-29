@@ -27,6 +27,15 @@ namespace RazerBatteryTray
         public string ProcessName { get; set; }
         public int CustomDpiStage { get; set; }
         public int CustomPollingRate { get; set; }
+        // 专属竞技模式覆盖（旧配置兼容保留）：0 = 跟随默认，1 = 强制开启，-1 = 强制关闭
+        public int CustomCompetitiveMode { get; set; }
+        // 专属 Hyper Mode 覆盖：0 = 跟随默认，1 = 强制开启，-1 = 强制关闭
+        public int CustomHyperMode { get; set; }
+        // 专属 Speed Click 覆盖（左键 Slot 1 / 右键 Slot 2）：0 = 跟随默认，1 = 强制开启，-1 = 强制关闭
+        public int CustomSpeedClickSlot1 { get; set; }
+        public int CustomSpeedClickSlot2 { get; set; }
+        // 专属静默高度 (LOD) 覆盖，单位 0.1mm：0 = 跟随默认，7=0.7mm, 10=1mm, 20=2mm
+        public int CustomLodTenthsMm { get; set; }
         public string ExePath { get; set; }
         public string FriendlyTitle { get; set; }
 
@@ -35,6 +44,11 @@ namespace RazerBatteryTray
             this.ProcessName = "";
             this.CustomDpiStage = 0;
             this.CustomPollingRate = 0;
+            this.CustomCompetitiveMode = 0;
+            this.CustomHyperMode = 0;
+            this.CustomSpeedClickSlot1 = 0;
+            this.CustomSpeedClickSlot2 = 0;
+            this.CustomLodTenthsMm = 0;
             this.ExePath = "";
             this.FriendlyTitle = "";
         }
@@ -53,13 +67,23 @@ namespace RazerBatteryTray
             this.ProcessName = processName != null ? processName : "";
             this.CustomDpiStage = dpiStage;
             this.CustomPollingRate = pollingRate;
+            this.CustomCompetitiveMode = 0;
+            this.CustomHyperMode = 0;
+            this.CustomSpeedClickSlot1 = 0;
+            this.CustomSpeedClickSlot2 = 0;
+            this.CustomLodTenthsMm = 0;
             this.ExePath = exePath != null ? exePath : "";
             this.FriendlyTitle = friendlyTitle != null ? friendlyTitle : "";
         }
 
         public bool IsCustomConfigured
         {
-            get { return CustomDpiStage > 0 || CustomPollingRate > 0; }
+            get
+            {
+                return CustomDpiStage > 0 || CustomPollingRate > 0 || CustomCompetitiveMode != 0 ||
+                       CustomHyperMode != 0 || CustomSpeedClickSlot1 != 0 || CustomSpeedClickSlot2 != 0 ||
+                       CustomLodTenthsMm > 0;
+            }
         }
 
         public string ToConfigString()
@@ -68,6 +92,26 @@ namespace RazerBatteryTray
             sb.Append(ProcessName != null ? ProcessName.ToLowerInvariant() : "");
             sb.Append(":dpi=").Append(CustomDpiStage);
             sb.Append(",rate=").Append(CustomPollingRate);
+            if (CustomCompetitiveMode != 0)
+            {
+                sb.Append(",comp=").Append(CustomCompetitiveMode > 0 ? 1 : -1);
+            }
+            if (CustomHyperMode != 0)
+            {
+                sb.Append(",hyper=").Append(CustomHyperMode > 0 ? 1 : -1);
+            }
+            if (CustomSpeedClickSlot1 != 0)
+            {
+                sb.Append(",sc1=").Append(CustomSpeedClickSlot1 > 0 ? 1 : -1);
+            }
+            if (CustomSpeedClickSlot2 != 0)
+            {
+                sb.Append(",sc2=").Append(CustomSpeedClickSlot2 > 0 ? 1 : -1);
+            }
+            if (CustomLodTenthsMm > 0)
+            {
+                sb.Append(",lod=").Append(CustomLodTenthsMm);
+            }
             if (!string.IsNullOrEmpty(ExePath))
             {
                 try
@@ -99,6 +143,11 @@ namespace RazerBatteryTray
             string rest = raw.Substring(colonIdx + 1);
             int dpi = 0;
             int rate = 0;
+            int comp = 0;
+            int hyper = 0;
+            int sc1 = 0;
+            int sc2 = 0;
+            int lod = 0;
             string path = "";
             string title = "";
 
@@ -115,6 +164,46 @@ namespace RazerBatteryTray
                 {
                     int v;
                     if (int.TryParse(tok.Substring(5), out v)) rate = v;
+                }
+                else if (tok.StartsWith("comp=", StringComparison.OrdinalIgnoreCase))
+                {
+                    int v;
+                    if (int.TryParse(tok.Substring(5), out v))
+                    {
+                        comp = v > 0 ? 1 : (v < 0 ? -1 : 0);
+                    }
+                }
+                else if (tok.StartsWith("hyper=", StringComparison.OrdinalIgnoreCase))
+                {
+                    int v;
+                    if (int.TryParse(tok.Substring(6), out v))
+                    {
+                        hyper = v > 0 ? 1 : (v < 0 ? -1 : 0);
+                    }
+                }
+                else if (tok.StartsWith("sc1=", StringComparison.OrdinalIgnoreCase))
+                {
+                    int v;
+                    if (int.TryParse(tok.Substring(4), out v))
+                    {
+                        sc1 = v > 0 ? 1 : (v < 0 ? -1 : 0);
+                    }
+                }
+                else if (tok.StartsWith("sc2=", StringComparison.OrdinalIgnoreCase))
+                {
+                    int v;
+                    if (int.TryParse(tok.Substring(4), out v))
+                    {
+                        sc2 = v > 0 ? 1 : (v < 0 ? -1 : 0);
+                    }
+                }
+                else if (tok.StartsWith("lod=", StringComparison.OrdinalIgnoreCase))
+                {
+                    int v;
+                    if (int.TryParse(tok.Substring(4), out v) && v > 0 && v <= 30)
+                    {
+                        lod = v;
+                    }
                 }
                 else if (tok.StartsWith("path=", StringComparison.OrdinalIgnoreCase))
                 {
@@ -136,7 +225,13 @@ namespace RazerBatteryTray
                 }
             }
 
-            return new GameProfile(pName, dpi, rate, path, title);
+            GameProfile prof = new GameProfile(pName, dpi, rate, path, title);
+            prof.CustomCompetitiveMode = comp;
+            prof.CustomHyperMode = hyper;
+            prof.CustomSpeedClickSlot1 = sc1;
+            prof.CustomSpeedClickSlot2 = sc2;
+            prof.CustomLodTenthsMm = lod;
+            return prof;
         }
 
         public static string SerializeProfiles(Dictionary<string, GameProfile> profiles)

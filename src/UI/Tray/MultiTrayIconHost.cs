@@ -312,10 +312,14 @@ namespace RazerBatteryTray
             if (m.Msg >= CallbackMsgBase && m.Msg < CallbackMsgBase + MaxSupportedSlots)
             {
                 int slotIdx = m.Msg - CallbackMsgBase;
-                int mouseMsg = m.LParam.ToInt32() & 0xFFFF;
+                int mouseMsg = unchecked((int)m.LParam.ToInt64()) & 0xFFFF;
                 if (mouseMsg == WM_LBUTTONUP || mouseMsg == WM_LBUTTONDBLCLK || mouseMsg == WM_RBUTTONUP || mouseMsg == WM_CONTEXTMENU)
                 {
-                    HandleSlotMouseMessage(slotIdx, mouseMsg);
+                    try
+                    {
+                        HandleSlotMouseMessage(slotIdx, mouseMsg);
+                    }
+                    catch { }
                     return true;
                 }
             }

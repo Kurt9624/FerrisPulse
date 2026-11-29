@@ -39,6 +39,11 @@ namespace RazerBatteryTray
         private int[] availableRates;
         private Action<List<string>, bool, int, Dictionary<string, GameProfile>> onSaveProfileCallback;
 
+        public bool SupportsCompetitiveMode { get; set; }
+        public bool SupportsHyperMode { get; set; }
+        public bool SupportsSpeedClick { get; set; }
+        public int[] SupportedLodTenthsMm { get; set; }
+
         // In-memory icon and title cache for process executables (prevents disk I/O lag and memory leaks)
         private static readonly Dictionary<string, Image> processIconCache = new Dictionary<string, Image>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> processTitleCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -103,13 +108,13 @@ namespace RazerBatteryTray
 
         private void InitializeFormUI()
         {
-            this.Text = "FerrisPulse · 电竞游戏进程管理与自动捕获";
+            this.Text = "FerrisPulse · 游戏进程管理与自动捕获";
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.StartPosition = FormStartPosition.CenterParent;
-            this.BackColor = Color.FromArgb(13, 16, 23);
-            this.ForeColor = Color.FromArgb(240, 245, 255);
+            this.BackColor = UiTheme.Bg;
+            this.ForeColor = UiTheme.Text;
             this.KeyPreview = true;
 
             int clientW = S(760);
@@ -120,18 +125,18 @@ namespace RazerBatteryTray
 
             // ================= 1. Top Header =================
             Label lblTitle = new Label();
-            lblTitle.Text = "电竞游戏进程管理与自动捕获";
+            lblTitle.Text = "游戏进程管理与自动捕获";
             lblTitle.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
-            lblTitle.ForeColor = Color.FromArgb(0, 230, 118);
+            lblTitle.ForeColor = UiTheme.Text;
             lblTitle.Location = new Point(pad, S(12));
             lblTitle.Size = new Size(clientW - pad * 2, S(22));
             lblTitle.BackColor = Color.Transparent;
             this.Controls.Add(lblTitle);
 
             Label lblSub = new Label();
-            lblSub.Text = "将游戏添加至守护列表后，启动游戏即自动升频与切换 DPI 档位；退出游戏自动恢复常规桌面参数。";
-            lblSub.Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular);
-            lblSub.ForeColor = Color.FromArgb(120, 135, 155);
+            lblSub.Text = "将游戏添加至守护列表，进入游戏自动切换配置，退出后恢复默认。";
+            lblSub.Font = new Font("Microsoft YaHei UI", 8.0F, FontStyle.Regular);
+            lblSub.ForeColor = UiTheme.Faint;
             lblSub.Location = new Point(pad, S(34));
             lblSub.Size = new Size(clientW - pad * 2, S(16));
             lblSub.BackColor = Color.Transparent;
@@ -148,43 +153,48 @@ namespace RazerBatteryTray
 
             // ================= 3. Left Column: Running Processes Library =================
             lblRunningTitle = new Label();
-            lblRunningTitle.Text = "⚡ 当前正在运行的应用与游戏";
+            lblRunningTitle.Text = "当前正在运行的应用与游戏";
             lblRunningTitle.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Bold);
-            lblRunningTitle.ForeColor = Color.FromArgb(220, 232, 248);
+            lblRunningTitle.ForeColor = UiTheme.Text;
             lblRunningTitle.Location = new Point(pad, S(54));
             lblRunningTitle.Size = new Size(leftColW, S(18));
             lblRunningTitle.BackColor = Color.Transparent;
             this.Controls.Add(lblRunningTitle);
 
-            // Modern Rounded Search Input Box
+            // Modern Rounded Search Input Box (OpenMouse UiTheme unified)
             pnlSearch = new Panel();
             pnlSearch.Location = new Point(pad, S(76));
             pnlSearch.Size = new Size(leftColW, S(30));
-            pnlSearch.BackColor = Color.FromArgb(20, 25, 36);
+            pnlSearch.BackColor = UiTheme.Surface2;
             pnlSearch.Paint += (s, e) =>
             {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(UiTheme.Bg);
                 Rectangle r = new Rectangle(0, 0, pnlSearch.Width - 1, pnlSearch.Height - 1);
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(r, S(6)))
                 {
-                    using (Pen p = new Pen(Color.FromArgb(38, 48, 68), 1f))
-                    {
-                        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                        e.Graphics.DrawPath(p, path);
-                    }
+                    using (SolidBrush br = new SolidBrush(UiTheme.Surface2)) g.FillPath(br, path);
+                    using (Pen p = new Pen(UiTheme.Border, 1f)) g.DrawPath(p, path);
                 }
-                // Draw Search Icon 🔍
-                using (Font fontIco = DpiScaleHelper.CreateScaledFont("Segoe UI Emoji", 8.2F, FontStyle.Regular, dpiScale))
+                // Vector Search Icon
+                float cx = S(15);
+                float cy = pnlSearch.Height * 0.46f;
+                float rad = Math.Max(3.5f, S(4));
+                using (Pen sp = new Pen(UiTheme.Faint, Math.Max(1.2f, 1.4f * dpiScale)))
                 {
-                    TextRenderer.DrawText(e.Graphics, "🔍", fontIco, new Rectangle(S(6), 0, S(20), pnlSearch.Height), Color.FromArgb(120, 138, 160),
-                        TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+                    sp.StartCap = LineCap.Round;
+                    sp.EndCap = LineCap.Round;
+                    g.DrawEllipse(sp, cx - rad, cy - rad, rad * 2f, rad * 2f);
+                    g.DrawLine(sp, cx + rad * 0.72f, cy + rad * 0.72f, cx + rad * 1.45f, cy + rad * 1.45f);
                 }
             };
             this.Controls.Add(pnlSearch);
 
             txtSearch = new TextBox();
             txtSearch.BorderStyle = BorderStyle.None;
-            txtSearch.BackColor = Color.FromArgb(20, 25, 36);
-            txtSearch.ForeColor = Color.FromArgb(240, 245, 255);
+            txtSearch.BackColor = UiTheme.Surface2;
+            txtSearch.ForeColor = UiTheme.Text;
             txtSearch.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular);
             txtSearch.Location = new Point(S(28), S(6));
             txtSearch.Size = new Size(leftColW - S(36), S(18));
@@ -207,38 +217,40 @@ namespace RazerBatteryTray
             int btnH = S(28);
 
             btnRefreshRunning = new ModernButton();
-            btnRefreshRunning.Text = "🔄 刷新运行列表";
+            btnRefreshRunning.Text = "刷新运行列表";
             btnRefreshRunning.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular);
-            btnRefreshRunning.NormalColor = Color.FromArgb(24, 30, 42);
-            btnRefreshRunning.HoverColor = Color.FromArgb(34, 44, 62);
-            btnRefreshRunning.BorderColor = Color.FromArgb(42, 54, 76);
-            btnRefreshRunning.TextColor = Color.FromArgb(190, 205, 225);
+            btnRefreshRunning.NormalColor = UiTheme.Surface2;
+            btnRefreshRunning.HoverColor = UiTheme.Surface3;
+            btnRefreshRunning.PressedColor = UiTheme.Border;
+            btnRefreshRunning.BorderColor = UiTheme.BorderStrong;
+            btnRefreshRunning.TextColor = UiTheme.Text;
             btnRefreshRunning.CornerRadius = S(6);
             btnRefreshRunning.Cursor = Cursors.Hand;
             btnRefreshRunning.Location = new Point(pad, leftBtnY);
-            btnRefreshRunning.Size = new Size(S(125), btnH);
+            btnRefreshRunning.Size = new Size(S(112), btnH);
             btnRefreshRunning.Click += (s, e) => RefreshRunningProcesses();
             this.Controls.Add(btnRefreshRunning);
 
             btnBrowseExe = new ModernButton();
-            btnBrowseExe.Text = "📁 浏览本地 .exe...";
+            btnBrowseExe.Text = "浏览本地 .exe...";
             btnBrowseExe.Font = new Font("Microsoft YaHei UI", 8.2F, FontStyle.Regular);
-            btnBrowseExe.NormalColor = Color.FromArgb(24, 30, 42);
-            btnBrowseExe.HoverColor = Color.FromArgb(34, 44, 62);
-            btnBrowseExe.BorderColor = Color.FromArgb(42, 54, 76);
-            btnBrowseExe.TextColor = Color.FromArgb(190, 205, 225);
+            btnBrowseExe.NormalColor = UiTheme.Surface2;
+            btnBrowseExe.HoverColor = UiTheme.Surface3;
+            btnBrowseExe.PressedColor = UiTheme.Border;
+            btnBrowseExe.BorderColor = UiTheme.BorderStrong;
+            btnBrowseExe.TextColor = UiTheme.Text;
             btnBrowseExe.CornerRadius = S(6);
             btnBrowseExe.Cursor = Cursors.Hand;
-            btnBrowseExe.Location = new Point(pad + S(135), leftBtnY);
-            btnBrowseExe.Size = new Size(S(145), btnH);
+            btnBrowseExe.Location = new Point(pad + S(120), leftBtnY);
+            btnBrowseExe.Size = new Size(S(128), btnH);
             btnBrowseExe.Click += (s, e) => BrowseLocalExe();
             this.Controls.Add(btnBrowseExe);
 
             // ================= 4. Right Column: Monitored Games & Strategy =================
             lblMonitoredTitle = new Label();
-            lblMonitoredTitle.Text = "📋 已生效的游戏列表";
+            lblMonitoredTitle.Text = "已生效的游戏列表";
             lblMonitoredTitle.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Bold);
-            lblMonitoredTitle.ForeColor = Color.FromArgb(0, 230, 118);
+            lblMonitoredTitle.ForeColor = UiTheme.Text;
             lblMonitoredTitle.Location = new Point(rightColX, S(54));
             lblMonitoredTitle.Size = new Size(S(220), S(18));
             lblMonitoredTitle.BackColor = Color.Transparent;
@@ -247,20 +259,21 @@ namespace RazerBatteryTray
             btnClearAll = new ModernButton();
             btnClearAll.Text = "清空全部";
             btnClearAll.Font = new Font("Microsoft YaHei UI", 7.8F, FontStyle.Regular);
-            btnClearAll.NormalColor = Color.FromArgb(26, 20, 24);
-            btnClearAll.HoverColor = Color.FromArgb(42, 28, 34);
-            btnClearAll.BorderColor = Color.FromArgb(64, 36, 44);
-            btnClearAll.TextColor = Color.FromArgb(240, 140, 150);
-            btnClearAll.CornerRadius = S(4);
+            btnClearAll.NormalColor = UiTheme.Surface;
+            btnClearAll.HoverColor = Color.FromArgb(40, UiTheme.Err.R, UiTheme.Err.G, UiTheme.Err.B);
+            btnClearAll.PressedColor = Color.FromArgb(60, UiTheme.Err.R, UiTheme.Err.G, UiTheme.Err.B);
+            btnClearAll.BorderColor = UiTheme.Border;
+            btnClearAll.TextColor = UiTheme.Muted;
+            btnClearAll.CornerRadius = S(5);
             btnClearAll.Cursor = Cursors.Hand;
-            btnClearAll.Location = new Point(rightColX + rightColW - S(75), S(50));
-            btnClearAll.Size = new Size(S(75), S(22));
+            btnClearAll.Location = new Point(rightColX + rightColW - S(72), S(50));
+            btnClearAll.Size = new Size(S(72), S(22));
             btnClearAll.Click += (s, e) =>
             {
                 if (monitoredList.Count > 0)
                 {
                     DialogResult dr = MessageBox.Show(this,
-                        "确定要清空全部已生效的游戏列表吗？\n清空后将同步移除所有关联的游戏专属策略配置。",
+                        "确定要清空全部已生效的游戏列表吗？\n清空后将同步移除所有关联的游戏专属配置。",
                         "清空确认 · FerrisPulse",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Warning);
@@ -282,7 +295,7 @@ namespace RazerBatteryTray
             ctlMonitoredList = new ModernProcessListControl();
             ctlMonitoredList.DpiScale = dpiScale;
             ctlMonitoredList.ActionType = ProcessListActionType.Delete;
-            ctlMonitoredList.EmptyPlaceholderText = "暂无守护游戏 (双击右侧列表定制专属策略)";
+            ctlMonitoredList.EmptyPlaceholderText = "暂无守护游戏（双击或点击齿轮定制专属配置）";
             ctlMonitoredList.Location = new Point(rightColX, S(76));
             ctlMonitoredList.Size = new Size(rightColW, S(246));
             ctlMonitoredList.OnActionClicked += (item) => RemoveGameProcess(item.ProcessName);
@@ -293,9 +306,9 @@ namespace RazerBatteryTray
             // Section: Strategy Mode (shifted down to S(330))
             int stratY = S(330);
             lblModeTitle = new Label();
-            lblModeTitle.Text = "⚙️ 切换守护模式 (避免切屏频繁跳变)";
+            lblModeTitle.Text = "切换守护模式";
             lblModeTitle.Font = new Font("Microsoft YaHei UI", 8.6F, FontStyle.Bold);
-            lblModeTitle.ForeColor = Color.FromArgb(220, 232, 248);
+            lblModeTitle.ForeColor = UiTheme.Text;
             lblModeTitle.Location = new Point(rightColX, stratY);
             lblModeTitle.Size = new Size(rightColW, S(18));
             lblModeTitle.BackColor = Color.Transparent;
@@ -307,7 +320,7 @@ namespace RazerBatteryTray
 
             btnModePersistent = new ModernButton();
             btnModePersistent.Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Bold);
-            btnModePersistent.CornerRadius = S(5);
+            btnModePersistent.CornerRadius = S(6);
             btnModePersistent.Cursor = Cursors.Hand;
             btnModePersistent.Location = new Point(rightColX, modeBtnY);
             btnModePersistent.Size = new Size(modeBtnW, modeBtnH);
@@ -316,47 +329,46 @@ namespace RazerBatteryTray
 
             btnModeForeground = new ModernButton();
             btnModeForeground.Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular);
-            btnModeForeground.CornerRadius = S(5);
+            btnModeForeground.CornerRadius = S(6);
             btnModeForeground.Cursor = Cursors.Hand;
             btnModeForeground.Location = new Point(rightColX + modeBtnW + S(8), modeBtnY);
             btnModeForeground.Size = new Size(modeBtnW, modeBtnH);
             btnModeForeground.Click += (s, e) => SetGameOptMode(0);
             this.Controls.Add(btnModeForeground);
 
-            // Mode Explanation Micro-Card (height expanded to S(68) to prevent text clipping)
+            // Mode Explanation Micro-Card (height S(68))
             int modeCardH = S(68);
             pnlModeCard = new Panel();
             pnlModeCard.Location = new Point(rightColX, modeBtnY + modeBtnH + S(6));
             pnlModeCard.Size = new Size(rightColW, modeCardH);
-            pnlModeCard.BackColor = Color.FromArgb(17, 22, 31);
+            pnlModeCard.BackColor = UiTheme.Surface;
             pnlModeCard.Paint += (s, e) =>
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+                g.Clear(UiTheme.Bg);
 
                 Rectangle r = new Rectangle(0, 0, pnlModeCard.Width - 1, pnlModeCard.Height - 1);
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(r, S(6)))
                 {
-                    using (SolidBrush br = new SolidBrush(Color.FromArgb(17, 22, 31))) g.FillPath(br, path);
-                    using (Pen p = new Pen(Color.FromArgb(34, 44, 62), 1f)) g.DrawPath(p, path);
+                    using (SolidBrush br = new SolidBrush(UiTheme.Surface)) g.FillPath(br, path);
+                    using (Pen p = new Pen(UiTheme.Border, 1f)) g.DrawPath(p, path);
                 }
 
                 // Left Accent bar
-                Color accColor = (currentMode == 1) ? Color.FromArgb(0, 200, 95) : Color.FromArgb(56, 189, 248);
-                Rectangle accRect = new Rectangle(S(5), S(8), S(3), pnlModeCard.Height - S(16));
+                Color accColor = UiTheme.GetReadableTextAccent(UiTheme.Primary);
+                Rectangle accRect = new Rectangle(S(6), S(10), S(3), pnlModeCard.Height - S(20));
                 using (GraphicsPath accPath = RoundedCard.GetRoundedRectangle(accRect, S(1)))
                 using (SolidBrush accBr = new SolidBrush(accColor))
                 {
                     g.FillPath(accBr, accPath);
                 }
 
-                int textX = S(14);
+                int textX = S(16);
                 int textW = pnlModeCard.Width - textX - S(8);
 
                 string title = (currentMode == 1) ? "进程存活常驻（推荐）" : "仅前台窗口激活";
-                Color titleCol = (currentMode == 1) ? Color.FromArgb(0, 230, 118) : Color.FromArgb(56, 189, 248);
-
                 string desc = (currentMode == 1)
                     ? "游戏后台存活期间保持当前档位，切屏不频繁切换；退出游戏后自动恢复。"
                     : "仅当游戏窗口处于最前端时生效，切出 2 秒后恢复常规参数。";
@@ -364,10 +376,10 @@ namespace RazerBatteryTray
                 using (Font ft = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 7.8F, FontStyle.Bold, dpiScale))
                 using (Font fd = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 7.2F, FontStyle.Regular, dpiScale))
                 {
-                    TextRenderer.DrawText(g, title, ft, new Rectangle(textX, S(6), textW, S(18)), titleCol,
+                    TextRenderer.DrawText(g, title, ft, new Rectangle(textX, S(6), textW, S(18)), UiTheme.Text,
                         TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.WordEllipsis);
 
-                    TextRenderer.DrawText(g, desc, fd, new Rectangle(textX, S(25), textW, S(38)), Color.FromArgb(120, 138, 160),
+                    TextRenderer.DrawText(g, desc, fd, new Rectangle(textX, S(25), textW, S(38)), UiTheme.Muted,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak);
                 }
             };
@@ -376,8 +388,9 @@ namespace RazerBatteryTray
             // Fallback Checkbox (aligned right under mode micro-card)
             chkFallback = new ModernCheckBox();
             chkFallback.Text = "自动探测列表外的全屏游戏";
-            chkFallback.Font = new Font("Microsoft YaHei UI", 8F, FontStyle.Regular);
-            chkFallback.ForeColor = Color.FromArgb(160, 175, 195);
+            chkFallback.Font = new Font("Microsoft YaHei UI", 8.0F, FontStyle.Regular);
+            chkFallback.ForeColor = UiTheme.Text;
+            chkFallback.AccentColor = UiTheme.Primary;
             chkFallback.Location = new Point(rightColX, S(460));
             chkFallback.Size = new Size(rightColW, S(22));
             chkFallback.Checked = fallbackEnabled;
@@ -389,26 +402,28 @@ namespace RazerBatteryTray
             int botY = S(524);
 
             Label lblHintBottom = new Label();
-            lblHintBottom.Text = "双击左侧应用即可加入守护列表";
+            lblHintBottom.Text = "双击左侧应用加入列表，点击右侧齿轮定制专属配置";
             lblHintBottom.Font = new Font("Microsoft YaHei UI", 7.8F, FontStyle.Regular);
-            lblHintBottom.ForeColor = Color.FromArgb(95, 110, 130);
+            lblHintBottom.ForeColor = UiTheme.Faint;
             lblHintBottom.Location = new Point(pad, botY + S(6));
             lblHintBottom.Size = new Size(clientW - pad * 2 - S(140), S(20));
             lblHintBottom.BackColor = Color.Transparent;
             this.Controls.Add(lblHintBottom);
 
+            Color prim = UiTheme.Primary;
+            Color primTxt = UiTheme.IsBrightColor(prim) ? Color.FromArgb(13, 13, 14) : Color.White;
             btnClose = new ModernButton();
             btnClose.Text = "完成并保存";
             btnClose.Font = new Font("Microsoft YaHei UI", 8.8F, FontStyle.Bold);
-            btnClose.NormalColor = Color.FromArgb(0, 200, 90);
-            btnClose.HoverColor = Color.FromArgb(0, 230, 115);
-            btnClose.PressedColor = Color.FromArgb(0, 160, 70);
-            btnClose.BorderColor = Color.Transparent;
-            btnClose.TextColor = Color.FromArgb(10, 24, 16);
+            btnClose.NormalColor = prim;
+            btnClose.HoverColor = UiTheme.IsLightMode ? ControlPaint.Dark(prim, 0.08f) : ControlPaint.Light(prim, 0.08f);
+            btnClose.PressedColor = ControlPaint.Dark(prim, 0.14f);
+            btnClose.BorderColor = prim;
+            btnClose.TextColor = primTxt;
             btnClose.CornerRadius = S(6);
             btnClose.Cursor = Cursors.Hand;
-            btnClose.Location = new Point(clientW - pad - S(130), botY);
-            btnClose.Size = new Size(S(130), S(34));
+            btnClose.Location = new Point(clientW - pad - S(124), botY);
+            btnClose.Size = new Size(S(124), S(32));
             btnClose.Click += (s, e) => SaveAndClose();
             this.Controls.Add(btnClose);
 
@@ -419,7 +434,7 @@ namespace RazerBatteryTray
 
             Control redundantTitle = this.Tag as Control;
             this.Tag = null;
-            AttachModernChrome("电竞游戏进程管理与自动捕获", redundantTitle, 20, true, true);
+            AttachModernChrome("游戏进程管理", redundantTitle, 20, true, true);
 
             // Apply DPI scaled fonts across all controls
             DpiScaleHelper.ApplyScaledFontsToControlTree(this, this.dpiScale);
@@ -448,37 +463,41 @@ namespace RazerBatteryTray
         private void SetGameOptMode(int mode)
         {
             currentMode = mode;
+            Color accentBorder = UiTheme.IsLightMode ? UiTheme.Primary : UiTheme.BorderStrong;
+            Color accentText = UiTheme.IsLightMode ? UiTheme.GetReadableTextAccent(UiTheme.Primary) : UiTheme.Text;
+            Color selBg = UiTheme.IsLightMode ? UiTheme.Blend(UiTheme.Surface, UiTheme.Primary, 0.10f) : UiTheme.Key;
+
             if (mode == 1)
             {
                 btnModePersistent.Text = "● 进程存活常驻 (推荐)";
-                btnModePersistent.NormalColor = Color.FromArgb(20, 48, 32);
-                btnModePersistent.HoverColor = Color.FromArgb(28, 64, 42);
-                btnModePersistent.PressedColor = Color.FromArgb(16, 38, 26);
-                btnModePersistent.BorderColor = Color.FromArgb(0, 230, 118);
-                btnModePersistent.TextColor = Color.FromArgb(0, 230, 118);
+                btnModePersistent.NormalColor = selBg;
+                btnModePersistent.HoverColor = UiTheme.Surface3;
+                btnModePersistent.PressedColor = UiTheme.Border;
+                btnModePersistent.BorderColor = accentBorder;
+                btnModePersistent.TextColor = accentText;
 
                 btnModeForeground.Text = "○ 仅前台窗口激活";
-                btnModeForeground.NormalColor = Color.FromArgb(24, 30, 42);
-                btnModeForeground.HoverColor = Color.FromArgb(34, 44, 62);
-                btnModeForeground.PressedColor = Color.FromArgb(18, 22, 32);
-                btnModeForeground.BorderColor = Color.FromArgb(44, 56, 78);
-                btnModeForeground.TextColor = Color.FromArgb(150, 165, 185);
+                btnModeForeground.NormalColor = UiTheme.Surface;
+                btnModeForeground.HoverColor = UiTheme.Surface2;
+                btnModeForeground.PressedColor = UiTheme.Surface3;
+                btnModeForeground.BorderColor = UiTheme.Border;
+                btnModeForeground.TextColor = UiTheme.Muted;
             }
             else
             {
                 btnModePersistent.Text = "○ 进程存活常驻 (推荐)";
-                btnModePersistent.NormalColor = Color.FromArgb(24, 30, 42);
-                btnModePersistent.HoverColor = Color.FromArgb(34, 44, 62);
-                btnModePersistent.PressedColor = Color.FromArgb(18, 22, 32);
-                btnModePersistent.BorderColor = Color.FromArgb(44, 56, 78);
-                btnModePersistent.TextColor = Color.FromArgb(150, 165, 185);
+                btnModePersistent.NormalColor = UiTheme.Surface;
+                btnModePersistent.HoverColor = UiTheme.Surface2;
+                btnModePersistent.PressedColor = UiTheme.Surface3;
+                btnModePersistent.BorderColor = UiTheme.Border;
+                btnModePersistent.TextColor = UiTheme.Muted;
 
                 btnModeForeground.Text = "● 仅前台窗口激活";
-                btnModeForeground.NormalColor = Color.FromArgb(20, 44, 62);
-                btnModeForeground.HoverColor = Color.FromArgb(28, 58, 80);
-                btnModeForeground.PressedColor = Color.FromArgb(16, 34, 48);
-                btnModeForeground.BorderColor = Color.FromArgb(56, 189, 248);
-                btnModeForeground.TextColor = Color.FromArgb(56, 189, 248);
+                btnModeForeground.NormalColor = selBg;
+                btnModeForeground.HoverColor = UiTheme.Surface3;
+                btnModeForeground.PressedColor = UiTheme.Border;
+                btnModeForeground.BorderColor = accentBorder;
+                btnModeForeground.TextColor = accentText;
             }
             btnModePersistent.Invalidate();
             btnModeForeground.Invalidate();
@@ -513,9 +532,9 @@ namespace RazerBatteryTray
             if (lblRunningTitle != null)
             {
                 if (string.IsNullOrEmpty(query))
-                    lblRunningTitle.Text = string.Format("⚡ 当前正在运行的应用与游戏 ({0} 款)", rawRunningProcesses.Count);
+                    lblRunningTitle.Text = string.Format("当前正在运行的应用与游戏 ({0} 款)", rawRunningProcesses.Count);
                 else
-                    lblRunningTitle.Text = string.Format("⚡ 运行列表 (匹配 {0}/{1} 款)", displayItems.Count, rawRunningProcesses.Count);
+                    lblRunningTitle.Text = string.Format("运行列表 (匹配 {0}/{1} 款)", displayItems.Count, rawRunningProcesses.Count);
             }
         }
 
@@ -533,6 +552,28 @@ namespace RazerBatteryTray
                 dpiVal = fallback[stage - 1];
             }
             return dpiVal.ToString() + "DPI";
+        }
+
+        private string BuildProfileSummary(GameProfile prof)
+        {
+            if (prof == null || !prof.IsCustomConfigured) return "跟随默认配置";
+            List<string> parts = new List<string>();
+            if (prof.CustomDpiStage > 0) parts.Add(GetDpiDisplayString(prof.CustomDpiStage));
+            if (prof.CustomPollingRate > 0) parts.Add(prof.CustomPollingRate + "Hz");
+            if (prof.CustomCompetitiveMode > 0) parts.Add("20K开");
+            else if (prof.CustomCompetitiveMode < 0) parts.Add("20K关");
+            if (prof.CustomHyperMode > 0) parts.Add("Hyper开");
+            else if (prof.CustomHyperMode < 0) parts.Add("Hyper关");
+            if (prof.CustomSpeedClickSlot1 != 0 || prof.CustomSpeedClickSlot2 != 0)
+            {
+                string scL = (prof.CustomSpeedClickSlot1 > 0) ? "左开" : ((prof.CustomSpeedClickSlot1 < 0) ? "左关" : "");
+                string scR = (prof.CustomSpeedClickSlot2 > 0) ? "右开" : ((prof.CustomSpeedClickSlot2 < 0) ? "右关" : "");
+                string scJoined = (!string.IsNullOrEmpty(scL) && !string.IsNullOrEmpty(scR)) ? (scL + "/" + scR) : (scL + scR);
+                if (!string.IsNullOrEmpty(scJoined)) parts.Add("SC " + scJoined);
+            }
+            if (prof.CustomLodTenthsMm > 0) parts.Add(MouseBatteryInfo.FormatLodTenthsMm(prof.CustomLodTenthsMm));
+            if (parts.Count == 0) return "跟随默认配置";
+            return "专属策略: " + string.Join(" · ", parts.ToArray());
         }
 
         private void RefreshMonitoredList()
@@ -556,17 +597,7 @@ namespace RazerBatteryTray
                     if (!string.IsNullOrEmpty(ct)) title = ct;
                 }
 
-                string sub;
-                if (prof != null && prof.IsCustomConfigured)
-                {
-                    string dpiPart = GetDpiDisplayString(prof.CustomDpiStage);
-                    string ratePart = (prof.CustomPollingRate > 0) ? (prof.CustomPollingRate + "Hz") : "默认回报率";
-                    sub = "专属策略: " + dpiPart + " · " + ratePart;
-                }
-                else
-                {
-                    sub = "跟随默认预设";
-                }
+                string sub = BuildProfileSummary(prof);
 
                 // Check if matching window title exists from running processes
                 for (int j = 0; j < rawRunningProcesses.Count; j++)
@@ -589,16 +620,7 @@ namespace RazerBatteryTray
                             prof.FriendlyTitle = liveTitle;
                         }
 
-                        if (prof != null && prof.IsCustomConfigured)
-                        {
-                            string dpiPart = GetDpiDisplayString(prof.CustomDpiStage);
-                            string ratePart = (prof.CustomPollingRate > 0) ? (prof.CustomPollingRate + "Hz") : "默认回报率";
-                            sub = "专属策略: " + dpiPart + " · " + ratePart + " · 实时运行中";
-                        }
-                        else
-                        {
-                            sub = "跟随默认预设 · 实时运行中";
-                        }
+                        sub = BuildProfileSummary(prof) + " · 运行中";
                         if (rawRunningProcesses[j].IconImage != null)
                         {
                             if (ico == null) ico = rawRunningProcesses[j].IconImage;
@@ -615,7 +637,7 @@ namespace RazerBatteryTray
 
             if (lblMonitoredTitle != null)
             {
-                lblMonitoredTitle.Text = string.Format("📋 已生效的游戏列表 ({0} 款)", monitoredList.Count);
+                lblMonitoredTitle.Text = string.Format("已生效的游戏列表 ({0} 款)", monitoredList.Count);
             }
         }
 
@@ -785,7 +807,8 @@ namespace RazerBatteryTray
             int[] dpis = (availableDpis != null && availableDpis.Length > 0) ? availableDpis : new int[] { 800, 1600, 2400, 3200, 4000 };
             int[] rates = (availableRates != null && availableRates.Length > 0) ? availableRates : new int[] { 125, 500, 1000, 2000, 4000, 8000 };
 
-            using (var dlg = new GameProfileSettingForm(dpiScale, lower, title, icon, prof, dpis, rates, (updatedProf) =>
+            using (var dlg = new GameProfileSettingForm(dpiScale, lower, title, icon, prof, dpis, rates,
+                this.SupportsCompetitiveMode, this.SupportsHyperMode, this.SupportsSpeedClick, this.SupportedLodTenthsMm, (updatedProf) =>
             {
                 if (gameProfiles == null) gameProfiles = new Dictionary<string, GameProfile>(StringComparer.OrdinalIgnoreCase);
                 gameProfiles[lower] = updatedProf;

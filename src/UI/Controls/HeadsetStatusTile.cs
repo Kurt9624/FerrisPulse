@@ -87,17 +87,18 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : Color.FromArgb(25, 27, 34));
+            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : UiTheme.Surface);
             g.Clear(parentBg);
 
             int w = Width;
             int h = Height;
             int r = Math.Max(3, (int)(8 * DpiScale));
+            Color readableAccent = UiTheme.GetReadableTextAccent(AccentColor);
 
             using (var path = RoundedCard.GetRoundedRectangle(new Rectangle(0, 0, w - 1, h - 1), r))
             {
-                using (var brush = new SolidBrush(Color.FromArgb(17, 20, 27))) g.FillPath(brush, path);
-                using (var pen = new Pen(Color.FromArgb(38, 43, 56), 1f)) g.DrawPath(pen, path);
+                using (var brush = new SolidBrush(UiTheme.Surface2)) g.FillPath(brush, path);
+                using (var pen = new Pen(UiTheme.Border, 1f)) g.DrawPath(pen, path);
             }
 
             int padX = (int)(14 * DpiScale);
@@ -118,13 +119,13 @@ namespace RazerBatteryTray
                 int y2 = y1 + sz1.Height + gap1;
                 int y3 = y2 + sz2.Height + gap2;
 
-                using (var titleBrush = new SolidBrush(Color.FromArgb(145, 155, 175)))
+                using (var titleBrush = new SolidBrush(UiTheme.Muted))
                     g.DrawString(Title, titleFont, titleBrush, padX, y1);
 
-                using (var valBrush = new SolidBrush(AccentColor))
+                using (var valBrush = new SolidBrush(readableAccent))
                     g.DrawString("● " + StatusText, valFont, valBrush, padX, y2);
 
-                using (var footBrush = new SolidBrush(Color.FromArgb(115, 125, 145)))
+                using (var footBrush = new SolidBrush(UiTheme.Muted))
                     g.DrawString(Footnote, footFont, footBrush, padX, y3);
 
                 // Action button on right
@@ -134,8 +135,8 @@ namespace RazerBatteryTray
                 int bY = (h - bH) / 2;
                 btnRect = new Rectangle(bX, bY, bW, bH);
 
-                Color btnBg = isBtnHovered ? Color.FromArgb(40, AccentColor.R, AccentColor.G, AccentColor.B) : Color.FromArgb(24, AccentColor.R, AccentColor.G, AccentColor.B);
-                Color btnBorder = isBtnHovered ? AccentColor : Color.FromArgb(70, AccentColor.R, AccentColor.G, AccentColor.B);
+                Color btnBg = isBtnHovered ? UiTheme.Surface3 : UiTheme.Surface;
+                Color btnBorder = isBtnHovered ? readableAccent : UiTheme.BorderStrong;
 
                 using (var bPath = RoundedCard.GetRoundedRectangle(btnRect, Math.Max(2, (int)(5 * DpiScale))))
                 {
@@ -145,7 +146,7 @@ namespace RazerBatteryTray
 
                 using (var bFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.2F, FontStyle.Bold, DpiScale))
                 {
-                    TextRenderer.DrawText(g, "系统声音设置 ↗", bFont, btnRect, AccentColor,
+                    TextRenderer.DrawText(g, "系统声音设置 ↗", bFont, btnRect, readableAccent,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                 }
             }

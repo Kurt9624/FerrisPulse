@@ -45,15 +45,17 @@ namespace RazerBatteryTray
         public ModernInputBox()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            BackColor = Color.FromArgb(18, 19, 23);
-            ForeColor = Color.FromArgb(245, 250, 255);
+            FillColor = UiTheme.Surface2;
+            AccentBorderColor = UiTheme.Primary;
+            BackColor = UiTheme.Surface;
+            ForeColor = UiTheme.Text;
             Cursor = Cursors.IBeam;
             DoubleBuffered = true;
 
             innerBox = new TextBox();
             innerBox.BorderStyle = BorderStyle.None;
-            innerBox.BackColor = FillColor;
-            innerBox.ForeColor = Color.FromArgb(245, 250, 255);
+            innerBox.BackColor = UiTheme.Surface2;
+            innerBox.ForeColor = UiTheme.Text;
             innerBox.Font = new Font("Microsoft YaHei UI", 9.5F);
             innerBox.GotFocus += (s, e) => { isFocused = true; Invalidate(); };
             innerBox.LostFocus += (s, e) => { isFocused = false; Invalidate(); };
@@ -137,15 +139,22 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(ResolveParentBackColor());
 
+            Color effFill = UiTheme.Surface2;
+            if (innerBox != null)
+            {
+                if (innerBox.BackColor != effFill) innerBox.BackColor = effFill;
+                if (innerBox.ForeColor != UiTheme.Text) innerBox.ForeColor = UiTheme.Text;
+            }
+
             int r = Math.Max(4, (int)(7 * DpiScale));
             Rectangle rect = new Rectangle(0, 0, Width - 1, Height - 1);
             Color border = isFocused
-                ? AccentBorderColor
-                : (isHovered ? Color.FromArgb(84, 102, 134) : Color.FromArgb(52, 58, 76));
+                ? UiTheme.Primary
+                : (isHovered ? UiTheme.BorderStrong : UiTheme.Border);
 
             using (var path = RoundedCard.GetRoundedRectangle(rect, r))
             {
-                using (var brush = new SolidBrush(FillColor)) g.FillPath(brush, path);
+                using (var brush = new SolidBrush(effFill)) g.FillPath(brush, path);
                 using (var pen = new Pen(border, isFocused ? 1.5f : 1.0f)) g.DrawPath(pen, path);
             }
         }

@@ -217,7 +217,7 @@ Invoke-TestCase "5. 无极缩放助手、Secondary Dialogs 0.75x、AboutForm 与
             foreach ($ch in $c.Controls) { $q.Enqueue($ch) }
         }
         $joined = $texts -join " | "
-        Assert-True ($joined -match "Ferris-echo" -and $joined -match "FerrisPulse" -and $joined -match "检查更新" -and ($joined -notmatch "旗舰版")) "AboutForm presentation"
+        Assert-True ($joined -match "Ferris-echo" -and $joined -match "FerrisPulse" -and ($joined -notmatch "检查更新") -and ($joined -notmatch "旗舰版")) "AboutForm presentation (no check update)"
 
         $lblDesc = $tAbout.GetField("lblDonateDesc", $BF).GetValue($about)
         $descSz = [System.Windows.Forms.TextRenderer]::MeasureText($lblDesc.Text, $lblDesc.Font)
@@ -231,19 +231,13 @@ Invoke-TestCase "5. 无极缩放助手、Secondary Dialogs 0.75x、AboutForm 与
         Assert-Equal $lnkQQ.Top $lnkGit.Top "AboutForm QQ and GitHub aligned horizontally on footer row 1"
         Assert-True ($lnkReset.Top -gt $lnkGit.Top) "AboutForm Reset link sits cleanly below row 1"
 
-        # High-DPI overlap & Card 1 equal row gap verification
+        # High-DPI overlap verification (Card 1 update card is hidden)
         $lblLogo = $tAbout.GetField("lblLogo", $BF).GetValue($about)
         $lblAuth = $tAbout.GetField("lblAuthorPrefix", $BF).GetValue($about)
         $logoH = [System.Windows.Forms.TextRenderer]::MeasureText($lblLogo.Text, $lblLogo.Font).Height
         Assert-True ($lblAuth.Top -ge ($lblLogo.Top + $logoH)) "AboutForm author line never overlapped by main logo heading"
-
-        $lblUpdTitle = $tAbout.GetField("lblCardUpdateTitle", $BF).GetValue($about)
-        $chkUpd = $tAbout.GetField("chkAutoUpdate", $BF).GetValue($about)
-        $lblUpdSt = $tAbout.GetField("lblUpdateStatus", $BF).GetValue($about)
-        $h1 = [System.Windows.Forms.TextRenderer]::MeasureText($lblUpdTitle.Text, $lblUpdTitle.Font).Height
-        $gap12 = $chkUpd.Top - ($lblUpdTitle.Top + $h1)
-        $gap23 = $lblUpdSt.Top - ($chkUpd.Top + $chkUpd.Height)
-        Assert-True ([Math]::Abs($gap12 - $gap23) -le 2) ("AboutForm Card 1 gaps equal: gap12=$gap12 gap23=$gap23")
+        $cardUpd = $tAbout.GetField("cardUpdate", $BF).GetValue($about)
+        Assert-True (-not $cardUpd.Visible) "AboutForm cardUpdate hidden"
 
         $aboutSrc = Get-Content (Join-Path $root "src\UI\Forms\AboutForm.cs") -Raw -Encoding UTF8
         Assert-True ($aboutSrc.Contains("new ResetConfirmDialog(ResolveChildDialogScale())")) "AboutForm passes ResolveChildDialogScale() to ResetConfirmDialog for 4K sizing"

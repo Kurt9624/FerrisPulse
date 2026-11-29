@@ -209,8 +209,7 @@ namespace RazerBatteryTray
         {
 
             InitializeAboutUI();
-            UpdateManager.OnPendingUpdateChanged += OnPendingUpdateChangedHandler;
-            UpdateAboutUpdateButtonState();
+            // 已移除在线检查更新功能，不再订阅更新事件
         }
 
         private void InitializeAboutUI()
@@ -347,40 +346,26 @@ namespace RazerBatteryTray
             pnlFront.Controls.Add(lblAuthorSuffix);
 
 
-            // Card 1: 软件在线更新卡片
+            // Card 1: 已移除软件在线更新卡片（彻底隐藏，不发起任何联网检查）
             cardUpdate = new RoundedCard();
             cardUpdate.CardColor = Color.FromArgb(25, 27, 34);
             cardUpdate.BorderColor = Color.FromArgb(42, 46, 58);
-            cardUpdate.MouseDown += OnDragMouseDown;
+            cardUpdate.Visible = false;
 
             lblCardUpdateTitle = new Label();
-            lblCardUpdateTitle.Text = "软件在线更新";
-            lblCardUpdateTitle.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold);
-            lblCardUpdateTitle.ForeColor = Color.FromArgb(235, 240, 255);
-            lblCardUpdateTitle.BackColor = cardUpdate.CardColor;
-            lblCardUpdateTitle.AutoSize = true;
-            lblCardUpdateTitle.MouseDown += OnDragMouseDown;
+            lblCardUpdateTitle.Text = "版本信息";
+            lblCardUpdateTitle.Visible = false;
             cardUpdate.Controls.Add(lblCardUpdateTitle);
 
             btnCheckUpdate = new ModernButton();
-            btnCheckUpdate.Text = "检查更新";
-            btnCheckUpdate.Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold);
-            btnCheckUpdate.NormalColor = Color.FromArgb(36, 40, 52);
-            btnCheckUpdate.HoverColor = Color.FromArgb(48, 54, 70);
-            btnCheckUpdate.PressedColor = Color.FromArgb(28, 30, 40);
-            btnCheckUpdate.BorderColor = Color.FromArgb(0, 200, 83);
-            btnCheckUpdate.ForeColor = Color.White;
-            btnCheckUpdate.Click += BtnCheckUpdate_Click;
+            btnCheckUpdate.Text = "";
+            btnCheckUpdate.Visible = false;
             cardUpdate.Controls.Add(btnCheckUpdate);
 
             chkAutoUpdate = new ModernCheckBox();
-            chkAutoUpdate.Text = "开机与后台自动检查更新";
-            chkAutoUpdate.Font = new Font("Microsoft YaHei UI", 8.8F);
-            chkAutoUpdate.Checked = ConfigManager.GetAutoCheckUpdate();
-            chkAutoUpdate.CheckedChanged += delegate(object s, EventArgs e)
-            {
-                ConfigManager.SetAutoCheckUpdate(chkAutoUpdate.Checked);
-            };
+            chkAutoUpdate.Text = "";
+            chkAutoUpdate.Checked = false;
+            chkAutoUpdate.Visible = false;
             cardUpdate.Controls.Add(chkAutoUpdate);
 
             lblUpdateStatus = new Label();
@@ -694,59 +679,20 @@ namespace RazerBatteryTray
                 }
             }
 
-            // Card 1: 软件在线更新卡片 (基于实测字高绝对平分上下内边距与行间间距，任何 DPI 均严格等距)
+            // Card 1: 已隐藏在线更新卡片，Card 2 自然上移紧接署名区
             int card1Y = Math.Max(S(92), authorY + authorH + S(14));
-            int card1H = S(116);
             if (cardUpdate != null)
             {
-                if (lblCardUpdateTitle != null) SetAboutFont(lblCardUpdateTitle, 9.5F, FontStyle.Bold);
-                if (chkAutoUpdate != null) SetAboutFont(chkAutoUpdate, 8.8F, FontStyle.Regular);
-                if (lblUpdateStatus != null) SetAboutFont(lblUpdateStatus, 8.5F, FontStyle.Regular);
-
-                int h1 = (lblCardUpdateTitle != null) ? TextRenderer.MeasureText(lblCardUpdateTitle.Text, lblCardUpdateTitle.Font).Height : S(18);
-                int h2 = (chkAutoUpdate != null) ? Math.Max(S(22), TextRenderer.MeasureText(chkAutoUpdate.Text, chkAutoUpdate.Font).Height + S(2)) : S(24);
-                int h3 = (lblUpdateStatus != null) ? TextRenderer.MeasureText(string.IsNullOrEmpty(lblUpdateStatus.Text) ? "当前版本" : lblUpdateStatus.Text, lblUpdateStatus.Font).Height : S(18);
-                int padV = S(14);
-                int minNeededH = (padV * 2) + h1 + h2 + h3 + S(12);
-                if (card1H < minNeededH) card1H = minNeededH;
-
+                cardUpdate.Visible = false;
                 cardUpdate.Location = new Point(padX, card1Y);
-                cardUpdate.Size = new Size(cardWidth, card1H);
-                cardUpdate.CornerRadius = 8;
-
-                int rowGap = Math.Max(S(4), (card1H - (padV * 2) - h1 - h2 - h3) / 2);
-                int y1 = padV;
-                int y2 = y1 + h1 + rowGap;
-                int y3 = y2 + h2 + rowGap;
-
-                if (lblCardUpdateTitle != null)
-                {
-                    lblCardUpdateTitle.Location = new Point(S(20), y1);
-                }
-                if (btnCheckUpdate != null)
-                {
-                    SetAboutFont(btnCheckUpdate, 9F, FontStyle.Bold);
-                    btnCheckUpdate.Size = new Size(S(112), S(34));
-                    btnCheckUpdate.Location = new Point(cardWidth - S(20) - btnCheckUpdate.Width, (card1H - btnCheckUpdate.Height) / 2);
-                    btnCheckUpdate.CornerRadius = 6;
-                }
-                if (chkAutoUpdate != null)
-                {
-                    int chkMaxW = (btnCheckUpdate != null ? btnCheckUpdate.Left : cardWidth) - S(40);
-                    chkAutoUpdate.Location = new Point(S(20), y2);
-                    chkAutoUpdate.Size = new Size(chkMaxW, h2);
-                }
-                if (lblUpdateStatus != null)
-                {
-                    lblUpdateStatus.Location = new Point(S(20), y3);
-                }
+                cardUpdate.Size = new Size(cardWidth, 0);
             }
 
-            // Card 2: 纯粹赞赏支持卡片 (14px 卡间间距，按 668 总高自适应留足底部双行页脚呼吸边距)
+            // Card 2: 纯粹赞赏支持卡片
             int containerH = S(668);
-            int card2Y = card1Y + card1H + S(14);
+            int card2Y = card1Y;
             int footerReserve = S(84);
-            int card2H = Math.Min(S(314), Math.Max(S(260), containerH - card2Y - footerReserve));
+            int card2H = Math.Min(S(340), Math.Max(S(260), containerH - card2Y - footerReserve));
             if (cardDonate != null)
             {
                 cardDonate.Location = new Point(padX, card2Y);
@@ -2604,57 +2550,7 @@ namespace RazerBatteryTray
 
         private void BtnCheckUpdate_Click(object sender, EventArgs e)
         {
-            var pending = UpdateManager.PendingUpdate;
-            if (pending != null && UpdateManager.IsNewerVersion(pending.LatestVersion, AppVersion))
-            {
-                // 0ms 秒开：发现新版本直接从内存打开弹窗，弹窗内部 SWR 自行静默复检
-                UpdateNoticeForm.ShowUpdateDialog(this, pending, AppVersion, ResolveChildDialogScale());
-                return;
-            }
-
-            if (localCheckCompleted || UpdateManager.HasCompletedCheck)
-            {
-                ChangelogHistoryForm.ShowHistoryDialog(this, ResolveChildDialogScale());
-                return;
-            }
-
-            btnCheckUpdate.Enabled = false;
-            btnCheckUpdate.Text = "检查中...";
-            lblUpdateStatus.Text = "正在连接更新服务器...";
-            lblUpdateStatus.ForeColor = Color.FromArgb(0, 230, 118);
-
-            UpdateManager.CheckUpdateAsync(delegate(bool success, UpdateInfo info, string error)
-            {
-                if (this.IsDisposed || !this.IsHandleCreated) return;
-
-                this.BeginInvoke((MethodInvoker)delegate
-                {
-                    btnCheckUpdate.Enabled = true;
-
-                    if (!success)
-                    {
-                        localCheckCompleted = true;
-                        localCheckFailed = true;
-                        UpdateAboutUpdateButtonState();
-                        return;
-                    }
-
-                    if (info != null && UpdateManager.IsNewerVersion(info.LatestVersion, AppVersion))
-                    {
-                        localCheckCompleted = true;
-                        localCheckFailed = false;
-                        UpdateAboutUpdateButtonState();
-                        // 弹出新版本提示与更新对话框
-                        UpdateNoticeForm.ShowUpdateDialog(this, info, AppVersion, ResolveChildDialogScale());
-                    }
-                    else
-                    {
-                        localCheckCompleted = true;
-                        localCheckFailed = false;
-                        UpdateAboutUpdateButtonState();
-                    }
-                });
-            });
+            // 已移除检查更新功能
         }
 
         #endregion

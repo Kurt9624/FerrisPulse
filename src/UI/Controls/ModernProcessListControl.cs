@@ -81,7 +81,7 @@ namespace RazerBatteryTray
                      ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw, true);
 
-            this.BackColor = Color.FromArgb(16, 20, 28);
+            this.BackColor = UiTheme.Well;
             this.Cursor = Cursors.Default;
 
             itemToolTip = new ToolTip();
@@ -312,15 +312,17 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            // 1. Draw Container Rounded Background & Border
+            // 1. Draw Container Rounded Background & Border (OpenMouse UiTheme unified)
+            Color parentBg = (Parent != null) ? Parent.BackColor : UiTheme.Bg;
+            g.Clear(parentBg);
             Rectangle bounds = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath basePath = RoundedCard.GetRoundedRectangle(bounds, S(8)))
             {
-                using (SolidBrush bgBrush = new SolidBrush(BackColor))
+                using (SolidBrush bgBrush = new SolidBrush(UiTheme.Well))
                 {
                     g.FillPath(bgBrush, basePath);
                 }
-                using (Pen borderPen = new Pen(Color.FromArgb(34, 42, 58), 1f))
+                using (Pen borderPen = new Pen(UiTheme.Border, 1f))
                 {
                     g.DrawPath(borderPen, basePath);
                 }
@@ -332,7 +334,7 @@ namespace RazerBatteryTray
                 string emptyMsg = string.IsNullOrEmpty(EmptyPlaceholderText) ? "暂无数据" : EmptyPlaceholderText;
                 using (Font f = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.5F, FontStyle.Regular, DpiScale))
                 {
-                    TextRenderer.DrawText(g, emptyMsg, f, bounds, Color.FromArgb(100, 115, 135),
+                    TextRenderer.DrawText(g, emptyMsg, f, bounds, UiTheme.Faint,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 }
                 return;
@@ -354,6 +356,8 @@ namespace RazerBatteryTray
                 g.SetClip(innerClip);
             }
 
+            Color readableAccent = UiTheme.GetReadableTextAccent(UiTheme.Primary);
+
             for (int i = 0; i < items.Count; i++)
             {
                 int itemY = S(4) + i * totalH - scrollY;
@@ -373,18 +377,18 @@ namespace RazerBatteryTray
 
                 if (isSelected)
                 {
-                    cardBg = Color.FromArgb(28, 36, 50);
-                    cardBorder = (ActionType == ProcessListActionType.Delete) ? Color.FromArgb(0, 200, 95) : Color.FromArgb(56, 189, 248);
+                    cardBg = UiTheme.Key;
+                    cardBorder = UiTheme.BorderStrong;
                 }
                 else if (isHovered)
                 {
-                    cardBg = Color.FromArgb(24, 30, 42);
-                    cardBorder = Color.FromArgb(46, 58, 80);
+                    cardBg = UiTheme.Surface2;
+                    cardBorder = UiTheme.BorderStrong;
                 }
                 else
                 {
-                    cardBg = Color.FromArgb(19, 23, 32);
-                    cardBorder = Color.FromArgb(30, 38, 52);
+                    cardBg = UiTheme.Surface;
+                    cardBorder = UiTheme.Border;
                 }
 
                 using (GraphicsPath cardPath = RoundedCard.GetRoundedRectangle(cardRect, cardRadius))
@@ -393,7 +397,7 @@ namespace RazerBatteryTray
                     {
                         g.FillPath(cBrush, cardPath);
                     }
-                    using (Pen cPen = new Pen(cardBorder, isSelected ? 1.5f : 1f))
+                    using (Pen cPen = new Pen(cardBorder, isSelected ? 1.25f : 1f))
                     {
                         g.DrawPath(cPen, cardPath);
                     }
@@ -412,19 +416,17 @@ namespace RazerBatteryTray
                 }
                 else
                 {
-                    // Fallback generic vector badge
                     using (GraphicsPath iconBgPath = RoundedCard.GetRoundedRectangle(iconRect, S(4)))
+                    using (SolidBrush icoBg = new SolidBrush(UiTheme.Surface2))
+                    using (Pen icoPen = new Pen(UiTheme.Border, 1f))
                     {
-                        using (SolidBrush icoBg = new SolidBrush(Color.FromArgb(28, 36, 50)))
-                        {
-                            g.FillPath(icoBg, iconBgPath);
-                        }
+                        g.FillPath(icoBg, iconBgPath);
+                        g.DrawPath(icoPen, iconBgPath);
                     }
-                    using (Font fontIco = DpiScaleHelper.CreateScaledFont("Segoe UI Emoji", 8.5F, FontStyle.Regular, DpiScale))
+                    int dotSz = Math.Max(4, S(6));
+                    using (SolidBrush dotBr = new SolidBrush(ActionType == ProcessListActionType.Delete ? readableAccent : UiTheme.Muted))
                     {
-                        string fallbackEmoji = (ActionType == ProcessListActionType.Delete) ? "🎮" : "⚡";
-                        TextRenderer.DrawText(g, fallbackEmoji, fontIco, iconRect, Color.FromArgb(160, 180, 200),
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                        g.FillEllipse(dotBr, iconRect.X + (iconRect.Width - dotSz) / 2, iconRect.Y + (iconRect.Height - dotSz) / 2, dotSz, dotSz);
                     }
                 }
 
@@ -454,11 +456,8 @@ namespace RazerBatteryTray
                     string primaryText = item.Title ?? item.ProcessName ?? "";
                     string secondaryText = item.Subtitle ?? item.ProcessName ?? "";
 
-                    Color primaryColor = (ActionType == ProcessListActionType.Delete)
-                        ? Color.FromArgb(0, 230, 118)
-                        : Color.FromArgb(242, 246, 252);
-
-                    Color secondaryColor = Color.FromArgb(115, 130, 150);
+                    Color primaryColor = UiTheme.Text;
+                    Color secondaryColor = UiTheme.Faint;
 
                     using (Font fTitle = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.4F, FontStyle.Bold, DpiScale))
                     using (Font fSub = DpiScaleHelper.CreateScaledFont("Segoe UI", 7.4F, FontStyle.Regular, DpiScale))
@@ -493,7 +492,7 @@ namespace RazerBatteryTray
                 Rectangle thumbRect = new Rectangle(scrollTrackX, thumbY, barW, thumbH);
                 using (GraphicsPath tPath = RoundedCard.GetRoundedRectangle(thumbRect, barW / 2))
                 {
-                    using (SolidBrush tBrush = new SolidBrush(Color.FromArgb(60, 75, 100)))
+                    using (SolidBrush tBrush = new SolidBrush(UiTheme.BorderStrong))
                     {
                         g.FillPath(tBrush, tPath);
                     }
@@ -504,11 +503,11 @@ namespace RazerBatteryTray
         private void DrawSettingsButton(Graphics g, int btnX, int btnY, int btnW, bool isHovered)
         {
             Rectangle rect = new Rectangle(btnX, btnY, btnW, btnW);
-            using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rect, Math.Max(2, S(4))))
+            using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rect, Math.Max(2, S(5))))
             {
-                Color bg = isHovered ? Color.FromArgb(28, 48, 68) : Color.FromArgb(20, 26, 36);
-                Color border = isHovered ? Color.FromArgb(56, 189, 248) : Color.FromArgb(38, 48, 68);
-                Color gearColor = isHovered ? Color.FromArgb(56, 189, 248) : Color.FromArgb(160, 180, 205);
+                Color bg = isHovered ? UiTheme.Surface3 : UiTheme.Surface2;
+                Color border = isHovered ? UiTheme.BorderStrong : UiTheme.Border;
+                Color gearColor = isHovered ? UiTheme.Text : UiTheme.Muted;
 
                 using (SolidBrush brush = new SolidBrush(bg))
                 {
@@ -563,18 +562,17 @@ namespace RazerBatteryTray
 
             if (ActionType == ProcessListActionType.Delete)
             {
-                // [✕] Delete Button: Exact twin from PriorityReorderControl.cs
                 if (isHovered)
                 {
                     using (GraphicsPath delPath = RoundedCard.GetRoundedRectangle(btnRect, Math.Max(2, S(5))))
-                    using (SolidBrush delBg = new SolidBrush(Color.FromArgb(45, 255, 82, 82)))
+                    using (SolidBrush delBg = new SolidBrush(Color.FromArgb(38, UiTheme.Err.R, UiTheme.Err.G, UiTheme.Err.B)))
                     {
                         g.FillPath(delBg, delPath);
                     }
                 }
 
-                Color xCol = isHovered ? Color.FromArgb(255, 100, 100) : Color.FromArgb(100, 115, 135);
-                float penW = Math.Max(1.3f, 2.0f * DpiScale);
+                Color xCol = isHovered ? UiTheme.Err : UiTheme.Faint;
+                float penW = Math.Max(1.3f, 1.8f * DpiScale);
                 using (Pen xPen = new Pen(xCol, penW))
                 {
                     xPen.StartCap = LineCap.Round;
@@ -586,18 +584,17 @@ namespace RazerBatteryTray
             }
             else
             {
-                // [+] Add Button: Exact twin architecture with green hover
                 if (isHovered)
                 {
                     using (GraphicsPath addPath = RoundedCard.GetRoundedRectangle(btnRect, Math.Max(2, S(5))))
-                    using (SolidBrush addBg = new SolidBrush(Color.FromArgb(45, 0, 230, 118)))
+                    using (SolidBrush addBg = new SolidBrush(UiTheme.Surface3))
                     {
                         g.FillPath(addBg, addPath);
                     }
                 }
 
-                Color plusCol = isHovered ? Color.FromArgb(0, 230, 118) : Color.FromArgb(100, 115, 135);
-                float penW = Math.Max(1.3f, 2.0f * DpiScale);
+                Color plusCol = isHovered ? UiTheme.Text : UiTheme.Faint;
+                float penW = Math.Max(1.3f, 1.8f * DpiScale);
                 using (Pen plusPen = new Pen(plusCol, penW))
                 {
                     plusPen.StartCap = LineCap.Round;

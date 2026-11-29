@@ -49,25 +49,37 @@ namespace RazerBatteryTray
 
         public static void ApplyModernWin11Theme(IntPtr hWnd)
         {
+            ApplyModernWin11Theme(hWnd, UiTheme.IsLightMode);
+        }
+
+        private static int ToColorRef(Color c)
+        {
+            return (c.B << 16) | (c.G << 8) | c.R;
+        }
+
+        public static void ApplyModernWin11Theme(IntPtr hWnd, bool lightMode)
+        {
             try
             {
                 int enableTransitions = 0; // 0 = 允许 Windows 原生 DWM 窗口动画 (不禁用)
                 DwmSetWindowAttribute(hWnd, DWMWA_TRANSITIONS_FORCEDISABLED, ref enableTransitions, sizeof(int));
 
-                int trueVal = 1;
-                DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref trueVal, sizeof(int));
-                DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref trueVal, sizeof(int));
+                int darkVal = lightMode ? 0 : 1;
+                DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkVal, sizeof(int));
+                DwmSetWindowAttribute(hWnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, ref darkVal, sizeof(int));
 
                 int roundVal = 2;
                 DwmSetWindowAttribute(hWnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref roundVal, sizeof(int));
 
-                int captionBg = 0x00171312;
+                // 与 OpenMouse 当前主题 (Mono / OLED / Light) 的 SidebarBg / Text / Border 严格同步
+                UiThemeKind targetKind = lightMode ? UiThemeKind.Light : (UiTheme.IsOledMode ? UiThemeKind.Oled : UiThemeKind.Mono);
+                int captionBg = ToColorRef(UiTheme.GetSidebarBg(targetKind));
                 DwmSetWindowAttribute(hWnd, DWMWA_CAPTION_COLOR, ref captionBg, sizeof(int));
 
-                int captionText = 0x00FFFFFF;
+                int captionText = ToColorRef(UiTheme.GetText(targetKind));
                 DwmSetWindowAttribute(hWnd, DWMWA_TEXT_COLOR, ref captionText, sizeof(int));
 
-                int borderCol = 0x003A2E2A;
+                int borderCol = ToColorRef(UiTheme.GetBorder(targetKind));
                 DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, ref borderCol, sizeof(int));
             }
             catch { }

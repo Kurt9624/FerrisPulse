@@ -27,6 +27,11 @@ namespace RazerBatteryTray
         private bool isHovered = false;
         private bool isTextHovered = false;
         private int lastMouseDownX = -1;
+        private Color accentColor = Color.FromArgb(0, 200, 83);
+        private float pillProgress = 0.0f;
+        private float pillStartProgress = 0.0f;
+        private DateTime pillAnimStart = DateTime.MinValue;
+        private System.Windows.Forms.Timer pillAnimTimer = null;
 
         public event EventHandler CheckedChanged;
         public event EventHandler TextLinkClicked;
@@ -34,6 +39,14 @@ namespace RazerBatteryTray
         public bool TextActsAsActionLink { get; set; }
         public Color TextLinkColor { get; set; }
         public Color TextLinkHoverColor { get; set; }
+        public bool UsePillSwitch { get; set; }
+        public bool PillOnRight { get; set; }
+
+        public Color AccentColor
+        {
+            get { return accentColor; }
+            set { if (accentColor != value) { accentColor = value; Invalidate(); } }
+        }
 
         public bool Checked
         {
@@ -43,23 +56,80 @@ namespace RazerBatteryTray
                 if (isChecked != value)
                 {
                     isChecked = value;
+                    StartPillAnimation(value ? 1.0f : 0.0f);
                     Invalidate();
                     if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty);
                 }
             }
         }
 
+        private void StartPillAnimation(float target)
+        {
+            if (!UsePillSwitch || !IsHandleCreated || !Visible || DesignMode)
+            {
+                if (pillAnimTimer != null) pillAnimTimer.Stop();
+                pillProgress = target;
+                return;
+            }
+
+            pillStartProgress = pillProgress;
+            pillAnimStart = DateTime.UtcNow;
+            if (pillAnimTimer == null)
+            {
+                pillAnimTimer = new System.Windows.Forms.Timer();
+                pillAnimTimer.Interval = 15;
+                pillAnimTimer.Tick += (s, e) =>
+                {
+                    float goal = isChecked ? 1.0f : 0.0f;
+                    double elapsed = (DateTime.UtcNow - pillAnimStart).TotalMilliseconds;
+                    float t = (float)(elapsed / 120.0);
+                    if (t >= 1.0f || !Visible || IsDisposed)
+                    {
+                        pillProgress = goal;
+                        pillAnimTimer.Stop();
+                    }
+                    else
+                    {
+                        float inv = 1.0f - t;
+                        float ease = 1.0f - (inv * inv * inv);
+                        pillProgress = pillStartProgress + (goal - pillStartProgress) * ease;
+                    }
+                    Invalidate();
+                };
+            }
+            pillAnimTimer.Start();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && pillAnimTimer != null)
+            {
+                pillAnimTimer.Stop();
+                pillAnimTimer.Dispose();
+                pillAnimTimer = null;
+            }
+            base.Dispose(disposing);
+        }
+
         public ModernCheckBox()
         {
             Cursor = Cursors.Hand;
-            TextLinkColor = Color.FromArgb(220, 226, 238);
-            TextLinkHoverColor = Color.FromArgb(95, 195, 255);
+            UsePillSwitch = true;
+            TextLinkColor = Color.Empty;
+            TextLinkHoverColor = Color.Empty;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
         private int GetTextStartX()
         {
             float ratio = Math.Max(0.45f, Font != null ? Font.Height / 15.5f : (Height > 0 ? Height / 24.0f : 1.0f));
+            if (UsePillSwitch)
+            {
+                int trackH = Math.Max(10, (int)Math.Round(15 * ratio));
+                if (Height > 4 && trackH > Height - 2) trackH = Height - 2;
+                int trackW = Math.Max(18, (int)Math.Round(trackH * 1.72f));
+                return 1 + trackW + Math.Max(4, (int)Math.Round(6 * ratio));
+            }
             int boxSize = Math.Max(8, (int)Math.Round(14 * ratio));
             if (Height > 4 && boxSize > Height - 2) boxSize = Height - 2;
             return 1 + boxSize + Math.Max(3, (int)Math.Round(5 * ratio));
@@ -121,75 +191,150 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : Color.FromArgb(25, 27, 34));
+            Color parentBg = (Parent is RoundedCard) ? ((RoundedCard)Parent).CardColor : (Parent != null ? Parent.BackColor : UiTheme.Surface);
             g.Clear(parentBg);
 
             float ratio = Math.Max(0.45f, Font != null ? Font.Height / 15.5f : (Height > 0 ? Height / 24.0f : 1.0f));
-            int boxSize = Math.Max(8, (int)Math.Round(14 * ratio));
-            if (Height > 4 && boxSize > Height - 2) boxSize = Height - 2;
-            int boxY = (Height - boxSize) / 2;
-            Rectangle boxRect = new Rectangle(1, boxY, boxSize, boxSize);
-
-            Color boxBg;
-            Color boxBorder;
+            bool isLight = UiTheme.IsLightMode;
             Color textCol;
-
             if (!Enabled)
             {
-                boxBg = isChecked ? Color.FromArgb(20, 36, 26) : Color.FromArgb(22, 24, 30);
-                boxBorder = isChecked ? Color.FromArgb(35, 75, 45) : Color.FromArgb(36, 40, 48);
-                textCol = Color.FromArgb(100, 108, 122);
+                textCol = UiTheme.Faint;
+            }
+            else if (TextActsAsActionLink)
+            {
+                Color linkNorm = (TextLinkColor != Color.Empty) ? TextLinkColor : UiTheme.Text;
+                Color linkHov = (TextLinkHoverColor != Color.Empty) ? TextLinkHoverColor : UiTheme.GetReadableTextAccent(accentColor);
+                textCol = isTextHovered ? linkHov : linkNorm;
             }
             else
             {
-                bool boxHover = isHovered && (!TextActsAsActionLink || !isTextHovered);
-                boxBg = isChecked ? (boxHover ? Color.FromArgb(0, 230, 118) : Color.FromArgb(0, 200, 83)) : (boxHover ? Color.FromArgb(38, 42, 54) : Color.FromArgb(28, 30, 38));
-                boxBorder = isChecked ? Color.FromArgb(0, 230, 118) : (boxHover ? Color.FromArgb(90, 98, 120) : Color.FromArgb(58, 63, 78));
-                if (TextActsAsActionLink)
+                textCol = isHovered ? UiTheme.Text : UiTheme.Text;
+                if (!isHovered && ForeColor != Control.DefaultForeColor && ForeColor != Color.Empty && ForeColor != Color.Black)
                 {
-                    textCol = isTextHovered ? TextLinkHoverColor : TextLinkColor;
+                    textCol = UiTheme.Text;
+                }
+            }
+
+            int textX = 0;
+            Rectangle textRect = Rectangle.Empty;
+            TextFormatFlags textAlignFlags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+
+            if (UsePillSwitch)
+            {
+                // HyperDrako Panel .switch pill toggle (36x20 ratio)
+                int trackH = Math.Max(10, (int)Math.Round(15 * ratio));
+                if (Height > 4 && trackH > Height - 2) trackH = Height - 2;
+                int trackW = Math.Max(18, (int)Math.Round(trackH * 1.72f));
+                int trackY = (Height - trackH) / 2;
+                int trackX = PillOnRight ? Math.Max(1, Width - trackW - 1) : 1;
+                Rectangle trackRect = new Rectangle(trackX, trackY, trackW, trackH);
+
+                float prog = pillProgress;
+                if (prog < 0f) prog = 0f;
+                if (prog > 1f) prog = 1f;
+
+                bool switchHover = isHovered && (!TextActsAsActionLink || !isTextHovered);
+                Color offBg = !Enabled ? UiTheme.Surface3 : (switchHover ? UiTheme.Surface3 : UiTheme.Well);
+                Color onBg = !Enabled
+                    ? UiTheme.Blend(UiTheme.Surface3, accentColor, 0.30f)
+                    : (switchHover ? (isLight ? ControlPaint.Dark(accentColor, 0.06f) : ControlPaint.Light(accentColor, 0.10f)) : accentColor);
+                Color trackFill = (prog <= 0.01f) ? offBg : ((prog >= 0.99f) ? onBg : UiTheme.Blend(offBg, onBg, prog));
+
+                int rad = Math.Max(4, trackH / 2);
+                using (GraphicsPath path = RoundedCard.GetRoundedRectangle(trackRect, rad))
+                {
+                    using (SolidBrush tb = new SolidBrush(trackFill))
+                    {
+                        g.FillPath(tb, path);
+                    }
+                    if (prog < 0.85f)
+                    {
+                        using (Pen bp = new Pen(UiTheme.Border, 1f))
+                        {
+                            g.DrawPath(bp, path);
+                        }
+                    }
+                }
+
+                int inset = Math.Max(2, (int)Math.Round(2 * ratio));
+                int knobD = Math.Max(6, trackH - inset * 2);
+                float leftKnobX = trackRect.Left + inset;
+                float rightKnobX = trackRect.Right - inset - knobD;
+                int knobX = (int)Math.Round(leftKnobX + (rightKnobX - leftKnobX) * prog);
+                int knobY = trackRect.Top + inset;
+                Color knobOff = !Enabled ? UiTheme.Surface : (isLight ? Color.White : Color.FromArgb(228, 228, 231));
+                Color knobOn = !Enabled ? UiTheme.Surface : (UiTheme.IsBrightColor(accentColor) ? Color.FromArgb(24, 24, 27) : Color.FromArgb(250, 250, 250));
+                Color knobColor = (prog <= 0.01f) ? knobOff : ((prog >= 0.99f) ? knobOn : UiTheme.Blend(knobOff, knobOn, prog));
+
+                using (SolidBrush kb = new SolidBrush(knobColor))
+                {
+                    g.FillEllipse(kb, knobX, knobY, knobD, knobD);
+                }
+
+                int textGap = Math.Max(4, (int)Math.Round(6 * ratio));
+                if (PillOnRight)
+                {
+                    textRect = new Rectangle(0, 0, Math.Max(0, trackRect.Left - textGap), Height);
+                    textAlignFlags = TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+                    if (Enabled && !isHovered && !isChecked)
+                    {
+                        textCol = UiTheme.Muted;
+                    }
                 }
                 else
                 {
-                    textCol = isHovered ? Color.White : (ForeColor != Control.DefaultForeColor && ForeColor != Color.Empty ? ForeColor : Color.FromArgb(220, 226, 238));
+                    textX = trackRect.Right + textGap;
+                    textRect = new Rectangle(textX, 0, Math.Max(4, Width - textX), Height);
                 }
             }
-
-            int cornerR = Math.Max(2, (int)Math.Round(3.5f * ratio));
-            using (GraphicsPath path = RoundedCard.GetRoundedRectangle(boxRect, cornerR))
+            else
             {
-                using (SolidBrush brush = new SolidBrush(boxBg))
-                {
-                    g.FillPath(brush, path);
-                }
-                using (Pen pen = new Pen(boxBorder, 1f))
-                {
-                    g.DrawPath(pen, path);
-                }
-            }
+                int boxSize = Math.Max(8, (int)Math.Round(14 * ratio));
+                if (Height > 4 && boxSize > Height - 2) boxSize = Height - 2;
+                int boxY = (Height - boxSize) / 2;
+                Rectangle boxRect = new Rectangle(1, boxY, boxSize, boxSize);
 
-            if (isChecked)
-            {
-                float bScale = boxSize / 16.0f;
-                Color checkPenColor = !Enabled ? Color.FromArgb(70, 120, 85) : Color.FromArgb(10, 24, 15);
-                using (Pen checkPen = new Pen(checkPenColor, Math.Max(1.1f, 2.0f * bScale)))
+                bool boxHover = isHovered && (!TextActsAsActionLink || !isTextHovered);
+                Color boxBg = !Enabled
+                    ? (isChecked ? UiTheme.Blend(UiTheme.Surface3, accentColor, 0.25f) : UiTheme.Surface2)
+                    : (isChecked ? (boxHover ? ControlPaint.Light(accentColor, 0.12f) : accentColor) : (boxHover ? UiTheme.Surface3 : UiTheme.Surface2));
+                Color boxBorder = !Enabled
+                    ? UiTheme.Border
+                    : (isChecked ? accentColor : (boxHover ? UiTheme.BorderStrong : UiTheme.Border));
+
+                int cornerR = Math.Max(2, (int)Math.Round(3.5f * ratio));
+                using (GraphicsPath path = RoundedCard.GetRoundedRectangle(boxRect, cornerR))
                 {
-                    checkPen.StartCap = LineCap.Round;
-                    checkPen.EndCap = LineCap.Round;
-                    PointF[] checkPoints = new PointF[]
+                    using (SolidBrush brush = new SolidBrush(boxBg)) g.FillPath(brush, path);
+                    using (Pen pen = new Pen(boxBorder, 1f)) g.DrawPath(pen, path);
+                }
+
+                if (isChecked)
+                {
+                    float bScale = boxSize / 16.0f;
+                    Color checkPenColor = !Enabled ? UiTheme.Faint : (UiTheme.IsBrightColor(accentColor) ? Color.FromArgb(24, 24, 27) : Color.White);
+                    using (Pen checkPen = new Pen(checkPenColor, Math.Max(1.1f, 2.0f * bScale)))
                     {
-                        new PointF(boxRect.Left + 3.5f * bScale, boxRect.Top + 8.5f * bScale),
-                        new PointF(boxRect.Left + 6.5f * bScale, boxRect.Top + 11.5f * bScale),
-                        new PointF(boxRect.Left + 12.5f * bScale, boxRect.Top + 4.5f * bScale)
-                    };
-                    g.DrawLines(checkPen, checkPoints);
+                        checkPen.StartCap = LineCap.Round;
+                        checkPen.EndCap = LineCap.Round;
+                        PointF[] checkPoints = new PointF[]
+                        {
+                            new PointF(boxRect.Left + 3.5f * bScale, boxRect.Top + 8.5f * bScale),
+                            new PointF(boxRect.Left + 6.5f * bScale, boxRect.Top + 11.5f * bScale),
+                            new PointF(boxRect.Left + 12.5f * bScale, boxRect.Top + 4.5f * bScale)
+                        };
+                        g.DrawLines(checkPen, checkPoints);
+                    }
                 }
+                textX = boxRect.Right + Math.Max(3, (int)Math.Round(5 * ratio));
+                textRect = new Rectangle(textX, 0, Math.Max(4, Width - textX), Height);
             }
 
-            int textX = boxRect.Right + Math.Max(3, (int)Math.Round(5 * ratio));
-            Rectangle textRect = new Rectangle(textX, 0, Math.Max(4, Width - textX), Height);
-            TextRenderer.DrawText(g, Text, Font, textRect, textCol,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            if (!string.IsNullOrEmpty(Text) && textRect.Width > 2)
+            {
+                TextRenderer.DrawText(g, Text, Font, textRect, textCol, textAlignFlags);
+            }
         }
     }
 }

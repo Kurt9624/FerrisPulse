@@ -92,7 +92,7 @@ namespace RazerBatteryTray
             this.DpiScale = scale > 0 ? scale : 1.0f;
 
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            this.BackColor = Color.FromArgb(14, 17, 24);
+            this.BackColor = UiTheme.Bg;
 
             txtDpi = CreateDpiTextBox(dpiValX);
             txtDpi.GotFocus += (s, e) => { isInputFocused = true; txtDpi.SelectAll(); Invalidate(); };
@@ -113,8 +113,8 @@ namespace RazerBatteryTray
             TextBox tb = new TextBox();
             tb.Text = initialVal.ToString();
             DpiScaleHelper.SetControlBaseFont(tb, "Segoe UI", 9.5F, FontStyle.Bold, DpiScale);
-            tb.BackColor = Color.FromArgb(10, 13, 19);
-            tb.ForeColor = Color.FromArgb(245, 248, 255);
+            tb.BackColor = UiTheme.Well;
+            tb.ForeColor = UiTheme.Text;
             tb.BorderStyle = BorderStyle.None;
             tb.TextAlign = HorizontalAlignment.Center;
 
@@ -323,10 +323,28 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
-            // 1. Draw Row Card Background
-            Color cardBg = IsActive ? Color.FromArgb(16, 36, 26) : (isHoverRow ? Color.FromArgb(22, 28, 38) : Color.FromArgb(17, 21, 30));
-            Color cardBorder = IsActive ? Color.FromArgb(0, 230, 118) : (isHoverRow ? Color.FromArgb(44, 55, 76) : Color.FromArgb(28, 35, 50));
-            float borderW = IsActive ? 1.5f : 1f;
+            Color parentBg = (Parent != null) ? Parent.BackColor : UiTheme.Bg;
+            g.Clear(parentBg);
+
+            Color prim = UiTheme.Primary;
+            Color primTxt = UiTheme.IsBrightColor(prim) ? Color.FromArgb(13, 13, 14) : Color.White;
+            if (txtDpi != null)
+            {
+                if (txtDpi.BackColor != UiTheme.Well) txtDpi.BackColor = UiTheme.Well;
+                if (txtDpi.ForeColor != UiTheme.Text) txtDpi.ForeColor = UiTheme.Text;
+            }
+            if (txtDpiY != null)
+            {
+                if (txtDpiY.BackColor != UiTheme.Well) txtDpiY.BackColor = UiTheme.Well;
+                if (txtDpiY.ForeColor != UiTheme.Text) txtDpiY.ForeColor = UiTheme.Text;
+            }
+
+            // 1. Draw Row Card Background (OpenMouse UiTheme unified)
+            Color cardBg = IsActive
+                ? (UiTheme.IsLightMode ? UiTheme.Blend(UiTheme.Surface, prim, 0.08f) : UiTheme.Key)
+                : (isHoverRow ? UiTheme.Surface2 : UiTheme.Surface);
+            Color cardBorder = IsActive ? (UiTheme.IsLightMode ? prim : UiTheme.BorderStrong) : (isHoverRow ? UiTheme.BorderStrong : UiTheme.Border);
+            float borderW = IsActive ? 1.25f : 1f;
 
             Rectangle rectCard = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectCard, S(6)))
@@ -342,8 +360,8 @@ namespace RazerBatteryTray
             }
 
             // 2. Draw Stage Badge (Pill)
-            Color badgeBg = IsActive ? Color.FromArgb(0, 200, 95) : Color.FromArgb(26, 33, 45);
-            Color badgeFg = IsActive ? Color.FromArgb(10, 24, 16) : Color.FromArgb(195, 208, 225);
+            Color badgeBg = IsActive ? prim : UiTheme.Surface2;
+            Color badgeFg = IsActive ? primTxt : UiTheme.Muted;
             using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectBadge, S(5)))
             {
                 using (SolidBrush b = new SolidBrush(badgeBg))
@@ -352,7 +370,7 @@ namespace RazerBatteryTray
                 }
                 if (!IsActive)
                 {
-                    using (Pen p = new Pen(Color.FromArgb(40, 50, 70), 1f))
+                    using (Pen p = new Pen(UiTheme.Border, 1f))
                     {
                         g.DrawPath(p, path);
                     }
@@ -367,52 +385,48 @@ namespace RazerBatteryTray
             // 3. Draw Input Boxes
             if (IsXyIndependent)
             {
-                // Draw 'X' indicator
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectLabelX, S(3)))
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(20, 36, 50))) { g.FillPath(b, path); }
-                    using (Pen p = new Pen(Color.FromArgb(35, 75, 110), 1f)) { g.DrawPath(p, path); }
+                    using (SolidBrush b = new SolidBrush(UiTheme.Surface2)) { g.FillPath(b, path); }
+                    using (Pen p = new Pen(UiTheme.BorderStrong, 1f)) { g.DrawPath(p, path); }
                 }
                 using (Font f = DpiScaleHelper.CreateScaledFont("Segoe UI", 8.2F, FontStyle.Bold, DpiScale))
                 {
-                    TextRenderer.DrawText(g, "X", f, rectLabelX, Color.FromArgb(56, 189, 248),
+                    TextRenderer.DrawText(g, "X", f, rectLabelX, UiTheme.Text,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
-                // Draw X Input Box
-                Color borderX = isInputFocused ? Color.FromArgb(56, 189, 248) : (isHoverInputBox ? Color.FromArgb(60, 78, 106) : Color.FromArgb(36, 46, 64));
+                Color borderX = isInputFocused ? prim : (isHoverInputBox ? UiTheme.BorderStrong : UiTheme.Border);
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectInputBox, S(5)))
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 13, 19))) { g.FillPath(b, path); }
+                    using (SolidBrush b = new SolidBrush(UiTheme.Well)) { g.FillPath(b, path); }
                     using (Pen p = new Pen(borderX, isInputFocused ? 1.5f : 1f)) { g.DrawPath(p, path); }
                 }
 
-                // Draw 'Y' indicator
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectLabelY, S(3)))
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(48, 40, 16))) { g.FillPath(b, path); }
-                    using (Pen p = new Pen(Color.FromArgb(100, 85, 30), 1f)) { g.DrawPath(p, path); }
+                    using (SolidBrush b = new SolidBrush(UiTheme.Surface2)) { g.FillPath(b, path); }
+                    using (Pen p = new Pen(UiTheme.BorderStrong, 1f)) { g.DrawPath(p, path); }
                 }
                 using (Font f = DpiScaleHelper.CreateScaledFont("Segoe UI", 8.2F, FontStyle.Bold, DpiScale))
                 {
-                    TextRenderer.DrawText(g, "Y", f, rectLabelY, Color.FromArgb(250, 204, 21),
+                    TextRenderer.DrawText(g, "Y", f, rectLabelY, UiTheme.Text,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
 
-                // Draw Y Input Box
-                Color borderY = isInputFocusedY ? Color.FromArgb(250, 204, 21) : (isHoverInputBoxY ? Color.FromArgb(60, 78, 106) : Color.FromArgb(36, 46, 64));
+                Color borderY = isInputFocusedY ? prim : (isHoverInputBoxY ? UiTheme.BorderStrong : UiTheme.Border);
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectInputBoxY, S(5)))
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 13, 19))) { g.FillPath(b, path); }
+                    using (SolidBrush b = new SolidBrush(UiTheme.Well)) { g.FillPath(b, path); }
                     using (Pen p = new Pen(borderY, isInputFocusedY ? 1.5f : 1f)) { g.DrawPath(p, path); }
                 }
             }
             else
             {
-                Color inputBorder = isInputFocused ? Color.FromArgb(0, 230, 118) : (isHoverInputBox ? Color.FromArgb(60, 78, 106) : Color.FromArgb(36, 46, 64));
+                Color inputBorder = isInputFocused ? prim : (isHoverInputBox ? UiTheme.BorderStrong : UiTheme.Border);
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectInputBox, S(5)))
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 13, 19)))
+                    using (SolidBrush b = new SolidBrush(UiTheme.Well))
                     {
                         g.FillPath(b, path);
                     }
@@ -424,7 +438,7 @@ namespace RazerBatteryTray
             }
 
             // DPI Unit label
-            Color unitColor = IsActive ? Color.FromArgb(140, 180, 160) : Color.FromArgb(120, 136, 160);
+            Color unitColor = IsActive ? UiTheme.Muted : UiTheme.Faint;
             using (Font f = DpiScaleHelper.CreateScaledFont("Segoe UI", 8F, FontStyle.Bold, DpiScale))
             {
                 TextRenderer.DrawText(g, "DPI", f, rectUnit, unitColor,
@@ -436,22 +450,22 @@ namespace RazerBatteryTray
             {
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectActiveBtn, S(4)))
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb(0, 200, 95)))
+                    using (SolidBrush b = new SolidBrush(prim))
                     {
                         g.FillPath(b, path);
                     }
                 }
                 using (Font f = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8F, FontStyle.Bold, DpiScale))
                 {
-                    TextRenderer.DrawText(g, "✓ 生效中", f, rectActiveBtn, Color.FromArgb(10, 24, 16),
+                    TextRenderer.DrawText(g, "生效中", f, rectActiveBtn, primTxt,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
             }
             else
             {
-                Color btnBg = isHoverActiveBtn ? Color.FromArgb(32, 42, 58) : Color.FromArgb(22, 28, 40);
-                Color btnBorder = isHoverActiveBtn ? Color.FromArgb(58, 76, 106) : Color.FromArgb(36, 46, 64);
-                Color btnFg = isHoverActiveBtn ? Color.FromArgb(240, 246, 255) : Color.FromArgb(140, 155, 175);
+                Color btnBg = isHoverActiveBtn ? UiTheme.Surface3 : UiTheme.Surface2;
+                Color btnBorder = isHoverActiveBtn ? UiTheme.BorderStrong : UiTheme.Border;
+                Color btnFg = isHoverActiveBtn ? UiTheme.Text : UiTheme.Muted;
 
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectActiveBtn, S(4)))
                 {
@@ -478,15 +492,15 @@ namespace RazerBatteryTray
                 {
                     using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rectDeleteBtn, S(4)))
                     {
-                        using (SolidBrush b = new SolidBrush(Color.FromArgb(45, 255, 82, 82)))
+                        using (SolidBrush b = new SolidBrush(Color.FromArgb(40, UiTheme.Err.R, UiTheme.Err.G, UiTheme.Err.B)))
                         {
                             g.FillPath(b, path);
                         }
                     }
                 }
 
-                Color xCol = isHoverDeleteBtn ? Color.FromArgb(255, 100, 100) : Color.FromArgb(100, 115, 135);
-                float penW = Math.Max(2.0f, 2.0f * DpiScale);
+                Color xCol = isHoverDeleteBtn ? UiTheme.Err : UiTheme.Faint;
+                float penW = Math.Max(1.8f, 1.8f * DpiScale);
                 using (Pen xPen = new Pen(xCol, penW))
                 {
                     xPen.StartCap = LineCap.Round;

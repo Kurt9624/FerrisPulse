@@ -8,7 +8,7 @@
 
 //   将软件内置的所有硬件协议 Helper (Razer, Logitech, Rapoo, Valkyrie, MCHOSE,
 
-//   NuPhy, VGN, Flydigi, Sony, Apple, HyperX, SteelSeries, ASUS, UniversalGaming)
+//   NuPhy, VGN, CRDRAKO, Flydigi, Sony, Apple, HyperX, SteelSeries, ASUS, UniversalGaming)
 
 //   封装为标准 IHardwareDriver 插件实例 (Priority = 100)，声明真实的
 
@@ -129,6 +129,8 @@ namespace RazerBatteryTray
                 HardwareDriverRegistry.RegisterDriver(new SinoWealthDriver());
 
                 HardwareDriverRegistry.RegisterDriver(new AsusDeviceDriver());
+
+                HardwareDriverRegistry.RegisterDriver(new CrdrakoMouseDriver());
 
                 HardwareDriverRegistry.RegisterDriver(new UniversalGamingDriver());
 
@@ -3002,53 +3004,294 @@ namespace RazerBatteryTray
         }
 
         public override void PopulateCapabilities(MouseBatteryInfo dev)
+
+        {
+
+            if (dev == null) return;
+
+            if (dev.Capabilities == null) dev.Capabilities = new DeviceCapabilities();
+
+            if (string.IsNullOrEmpty(dev.DriverId)) dev.DriverId = DriverId;
+
+            dev.Capabilities.SupportsBattery = true;
+
+            dev.Capabilities.SupportsDpi = false;
+
+            dev.Capabilities.SupportsDpiStages = false;
+
+            dev.Capabilities.SupportsPollingRate = false;
+
+            dev.Capabilities.SupportsHardwareDpiMonitor = false;
+
+            dev.Capabilities.SupportsXyIndependence = false;
+
+        }
+
+        public override List<MouseBatteryInfo> QueryDevices()
+
+        {
+
+            List<MouseBatteryInfo> list = VxeNearLinkDeviceHelper.QueryAllDevices();
+
+            if (list != null)
+
+            {
+
+                for (int i = 0; i < list.Count; i++) PopulateCapabilities(list[i]);
+
+            }
+
+            return list ?? new List<MouseBatteryInfo>();
+
+        }
+
+    }
+
+    public sealed class CrdrakoMouseDriver : HardwareDriverBase
+    {
+        public override string DriverId { get { return CrdrakoDeviceHelper.DriverIdValue; } }
+        public override string Brand { get { return CrdrakoDeviceHelper.BrandName; } }
+        public override int Priority { get { return 100; } }
+        public override bool IsExternalPackage { get { return false; } }
+
+        public override bool MatchesVidPid(int vid, int pid)
+        {
+            return CrdrakoDeviceHelper.IsSupportedVidPid(vid, pid);
+        }
+
+        public override bool CanHandle(MouseBatteryInfo dev)
+        {
+            if (dev == null) return false;
+            if (FdasRuntimeHelper.IsFdasDevice(dev.DeviceId)) return false;
+            if (dev.Category != DeviceCategory.Mouse) return false;
+            if (string.Equals(dev.DriverId, DriverId, StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(dev.Brand, Brand, StringComparison.OrdinalIgnoreCase)) return true;
+            if (dev.DeviceId != null && dev.DeviceId.StartsWith("CRDRAKO:373E:", StringComparison.OrdinalIgnoreCase)) return true;
+
+            int vid, pid;
+            if (TryExtractDeviceVidPid(dev, out vid, out pid))
+            {
+                return MatchesVidPid(vid, pid);
+            }
+            return false;
+        }
+
+        public override void PopulateCapabilities(MouseBatteryInfo dev)
         {
             if (dev == null) return;
             if (dev.Capabilities == null) dev.Capabilities = new DeviceCapabilities();
             if (string.IsNullOrEmpty(dev.DriverId)) dev.DriverId = DriverId;
-            VxeNearLinkDeviceHelper.PopulateCapabilities(dev);
-        }
 
-        public override List<MouseBatteryInfo> QueryDevices()
-        {
-            List<MouseBatteryInfo> list = VxeNearLinkDeviceHelper.QueryAllDevices();
-            if (list != null)
+            dev.Capabilities.SupportsBattery = true;
+            dev.Capabilities.SupportsDpi = true;
+            dev.Capabilities.SupportsDpiStages = true;
+            dev.Capabilities.SupportsXyIndependence = true;
+            dev.Capabilities.SupportsPollingRate = true;
+            dev.Capabilities.SupportsCompetitiveMode = true;
+            dev.Capabilities.SupportsHyperMode = true;
+            dev.Capabilities.SupportsSpeedClick = true;
+            dev.Capabilities.SupportsLod = true;
+            dev.Capabilities.SupportedLodTenthsMm = CrdrakoDeviceHelper.GetSupportedLodTenthsMm();
+            dev.Capabilities.SupportsHardwareDpiMonitor = true;
+            dev.Capabilities.SupportsFastDpiMonitor = true;
+            dev.Capabilities.MinDpi = CrdrakoDeviceHelper.MinDpi;
+            dev.Capabilities.MaxDpi = CrdrakoDeviceHelper.MaxDpi;
+            dev.Capabilities.DpiStep = CrdrakoDeviceHelper.DpiStep;
+            dev.Capabilities.SensorDescription = "PAW3950 旗舰光学传感器 · 50-DPI 步进 (50 ~ 30,000 DPI) · 支持 Hyper Mode、Speed Click 与 0.7/1/2mm LOD";
+            dev.Capabilities.SupportedPollingRates = CrdrakoDeviceHelper.GetSupportedPollingRates();
+            dev.SupportedLodTenthsMm = CrdrakoDeviceHelper.GetSupportedLodTenthsMm();
+            dev.SupportsDpiWrite = true;
+            dev.SupportsPollingRateWrite = true;
+
+            CustomDeviceAction compAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionCompetitiveMode);
+            if (compAct == null)
             {
-                for (int i = 0; i < list.Count; i++) PopulateCapabilities(list[i]);
+                compAct = new CustomDeviceAction();
+                compAct.ActionId = HardwareCommandBus.ActionCompetitiveMode;
+                compAct.Title = "竞技模式 (≥20K FPS)";
+                compAct.ActionType = CustomActionType.Toggle;
+                dev.Capabilities.CustomActions.Add(compAct);
             }
-            return list ?? new List<MouseBatteryInfo>();
-        }
+            compAct.BoolValue = dev.CompetitiveMode;
+            compAct.IntValue = dev.CompetitiveMode ? 1 : 0;
 
-        public override bool FastQueryDpi(MouseBatteryInfo dev, out int dpiX, out int dpiY, out int stage, out int count)
-        {
-            return VxeNearLinkDeviceHelper.FastQueryDpi(dev, out dpiX, out dpiY, out stage, out count);
-        }
+            CustomDeviceAction hyperAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionHyperMode);
+            if (hyperAct == null)
+            {
+                hyperAct = new CustomDeviceAction();
+                hyperAct.ActionId = HardwareCommandBus.ActionHyperMode;
+                hyperAct.Title = "Hyper Mode";
+                hyperAct.ActionType = CustomActionType.Toggle;
+                dev.Capabilities.CustomActions.Add(hyperAct);
+            }
+            hyperAct.BoolValue = dev.HyperMode;
+            hyperAct.IntValue = dev.HyperMode ? 1 : 0;
 
-        public override bool SetDpi(MouseBatteryInfo dev, int dpiX, int dpiY, int stage)
-        {
-            return VxeNearLinkDeviceHelper.SetDpi(dev, dpiX, dpiY, stage);
-        }
+            CustomDeviceAction scAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionSpeedClick);
+            if (scAct == null)
+            {
+                scAct = new CustomDeviceAction();
+                scAct.ActionId = HardwareCommandBus.ActionSpeedClick;
+                scAct.Title = "Speed Click";
+                scAct.ActionType = CustomActionType.Toggle;
+                dev.Capabilities.CustomActions.Add(scAct);
+            }
+            int scMask = CrdrakoDeviceHelper.EncodeSpeedClickMask(dev.SpeedClickSlot1, dev.SpeedClickSlot2);
+            scAct.BoolValue = (scMask != 0);
+            scAct.IntValue = scMask;
 
-        public override bool UpdateHardwareStages(MouseBatteryInfo dev, int activeStage, int[] stagesX, int[] stagesY)
-        {
-            return VxeNearLinkDeviceHelper.UpdateHardwareStages(dev, activeStage, stagesX, stagesY);
-        }
-
-        public override bool SetPollingRate(MouseBatteryInfo dev, int rateHz)
-        {
-            return VxeNearLinkDeviceHelper.SetPollingRate(dev, rateHz);
+            CustomDeviceAction lodAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionLod);
+            if (lodAct == null)
+            {
+                lodAct = new CustomDeviceAction();
+                lodAct.ActionId = HardwareCommandBus.ActionLod;
+                lodAct.Title = "静默高度 (LOD)";
+                lodAct.ActionType = CustomActionType.PresetMenu;
+                lodAct.Presets = CrdrakoDeviceHelper.GetSupportedLodTenthsMm();
+                dev.Capabilities.CustomActions.Add(lodAct);
+            }
+            lodAct.IntValue = dev.LodTenthsMm;
         }
 
         public override bool SyncCustomActions(MouseBatteryInfo dev)
         {
-            return VxeNearLinkDeviceHelper.SyncCustomActions(dev);
+            if (dev == null) return false;
+            bool anyOk = false;
+            bool enabled;
+            if (CrdrakoDeviceHelper.TryQueryCompetitiveMode(out enabled))
+            {
+                dev.CompetitiveMode = enabled;
+                CustomDeviceAction act = dev.Capabilities.FindAction(HardwareCommandBus.ActionCompetitiveMode);
+                if (act != null)
+                {
+                    act.BoolValue = enabled;
+                    act.IntValue = enabled ? 1 : 0;
+                }
+                anyOk = true;
+            }
+            bool hyperOn;
+            if (CrdrakoDeviceHelper.TryQueryHyperMode(out hyperOn))
+            {
+                dev.HyperMode = hyperOn;
+                CustomDeviceAction hAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionHyperMode);
+                if (hAct != null)
+                {
+                    hAct.BoolValue = hyperOn;
+                    hAct.IntValue = hyperOn ? 1 : 0;
+                }
+                anyOk = true;
+            }
+            bool sc1, sc2;
+            if (CrdrakoDeviceHelper.TryQuerySpeedClick(out sc1, out sc2))
+            {
+                dev.SpeedClickSlot1 = sc1;
+                dev.SpeedClickSlot2 = sc2;
+                int mask = CrdrakoDeviceHelper.EncodeSpeedClickMask(sc1, sc2);
+                CustomDeviceAction sAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionSpeedClick);
+                if (sAct != null)
+                {
+                    sAct.BoolValue = (mask != 0);
+                    sAct.IntValue = mask;
+                }
+                anyOk = true;
+            }
+            int lodVal;
+            if (CrdrakoDeviceHelper.TryQueryLod(out lodVal))
+            {
+                dev.LodTenthsMm = lodVal;
+                CustomDeviceAction lodAct = dev.Capabilities.FindAction(HardwareCommandBus.ActionLod);
+                if (lodAct != null)
+                {
+                    lodAct.IntValue = lodVal;
+                }
+                anyOk = true;
+            }
+            return anyOk;
         }
 
         public override bool ExecuteCustomAction(MouseBatteryInfo dev, string actionId, int value)
         {
-            return VxeNearLinkDeviceHelper.ExecuteCustomAction(dev, actionId, value);
+            if (string.Equals(actionId, HardwareCommandBus.ActionCompetitiveMode, StringComparison.OrdinalIgnoreCase))
+            {
+                bool enabled = (value != 0);
+                bool ok = CrdrakoDeviceHelper.SetCompetitiveMode(enabled);
+                if (ok && dev != null)
+                {
+                    dev.CompetitiveMode = enabled;
+                }
+                return ok;
+            }
+            if (string.Equals(actionId, HardwareCommandBus.ActionHyperMode, StringComparison.OrdinalIgnoreCase))
+            {
+                bool enabled = (value != 0);
+                bool ok = CrdrakoDeviceHelper.SetHyperMode(enabled);
+                if (ok && dev != null)
+                {
+                    dev.HyperMode = enabled;
+                }
+                return ok;
+            }
+            if (string.Equals(actionId, HardwareCommandBus.ActionSpeedClick, StringComparison.OrdinalIgnoreCase))
+            {
+                bool slot1, slot2;
+                CrdrakoDeviceHelper.DecodeSpeedClickMask(value, out slot1, out slot2);
+                bool ok = CrdrakoDeviceHelper.SetSpeedClick(slot1, slot2);
+                if (ok && dev != null)
+                {
+                    dev.SpeedClickSlot1 = slot1;
+                    dev.SpeedClickSlot2 = slot2;
+                }
+                return ok;
+            }
+            if (string.Equals(actionId, HardwareCommandBus.ActionLod, StringComparison.OrdinalIgnoreCase))
+            {
+                bool ok = CrdrakoDeviceHelper.SetLod(value);
+                if (ok && dev != null)
+                {
+                    dev.LodTenthsMm = value;
+                }
+                return ok;
+            }
+            return false;
         }
 
+        public override List<MouseBatteryInfo> QueryDevices()
+        {
+            List<MouseBatteryInfo> list = new List<MouseBatteryInfo>();
+            MouseBatteryInfo dev = CrdrakoDeviceHelper.QueryDevice();
+            if (dev != null && (dev.IsConnected || dev.IsDonglePresent))
+            {
+                dev.Category = DeviceCategory.Mouse;
+                PopulateCapabilities(dev);
+                list.Add(dev);
+            }
+            return list;
+        }
+
+        public override bool FastQueryDpi(MouseBatteryInfo dev, out int dpiX, out int dpiY, out int stage, out int count)
+        {
+            return CrdrakoDeviceHelper.FastQueryDpi(out dpiX, out dpiY, out stage, out count);
+        }
+
+        public override bool SetDpi(MouseBatteryInfo dev, int dpiX, int dpiY, int stage)
+        {
+            if (stage > 0)
+            {
+                return CrdrakoDeviceHelper.SetDpiStage(stage);
+            }
+            int activeStage = (dev != null && dev.DpiStage > 0) ? dev.DpiStage : 1;
+            return CrdrakoDeviceHelper.SetDpiValue(dpiX, dpiY > 0 ? dpiY : dpiX, activeStage);
+        }
+
+        public override bool UpdateHardwareStages(MouseBatteryInfo dev, int activeStage, int[] stagesX, int[] stagesY)
+        {
+            return CrdrakoDeviceHelper.UpdateHardwareStages(activeStage, stagesX, stagesY);
+        }
+
+        public override bool SetPollingRate(MouseBatteryInfo dev, int rateHz)
+        {
+            return CrdrakoDeviceHelper.SetPollingRate(rateHz);
+        }
     }
 
 }

@@ -146,21 +146,29 @@ namespace RazerBatteryTray
             }
             else
             {
-                // 默认形态：主界面等区域最初的高级清爽微透胶囊（扁平优雅、中心对称）
+                // HyperDrako .tag / .pill 扁平极简胶囊（自适应深色/浅色 Zinc）
+                Color readable = UiTheme.GetReadableTextAccent(statusColor);
+                Color pillBg = UiTheme.IsLightMode
+                    ? UiTheme.Blend(UiTheme.Surface, readable, 0.08f)
+                    : UiTheme.Blend(UiTheme.Surface2, statusColor, 0.10f);
+                Color pillBorder = UiTheme.IsLightMode
+                    ? UiTheme.Blend(UiTheme.Border, readable, 0.35f)
+                    : UiTheme.Blend(UiTheme.Border, statusColor, 0.35f);
+
                 using (GraphicsPath path = RoundedCard.GetRoundedRectangle(rect, cornerRadius))
                 {
-                    using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(24, statusColor.R, statusColor.G, statusColor.B)))
+                    using (SolidBrush bgBrush = new SolidBrush(pillBg))
                     {
                         g.FillPath(bgBrush, path);
                     }
 
-                    using (Pen borderPen = new Pen(Color.FromArgb(85, statusColor.R, statusColor.G, statusColor.B), 1f))
+                    using (Pen borderPen = new Pen(pillBorder, 1f))
                     {
                         g.DrawPath(borderPen, path);
                     }
                 }
 
-                TextRenderer.DrawText(g, statusText, Font, rect, statusColor,
+                TextRenderer.DrawText(g, statusText, Font, rect, readable,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             }
         }

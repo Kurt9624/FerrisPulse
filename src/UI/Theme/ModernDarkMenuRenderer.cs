@@ -21,15 +21,7 @@ namespace RazerBatteryTray
 {
     public class ModernDarkMenuRenderer : ToolStripProfessionalRenderer
     {
-        private static readonly Color bgCol = Color.FromArgb(24, 27, 34);
-        private static readonly Color hoverCol = Color.FromArgb(38, 44, 58);
-        private static readonly Color hoverBorder = Color.FromArgb(58, 68, 90);
-        private static readonly Color textCol = Color.FromArgb(235, 240, 250);
-        private static readonly Color disabledCol = Color.FromArgb(100, 110, 128);
-        private static readonly Color separatorCol = Color.FromArgb(42, 48, 62);
-        private static readonly Color accentGreen = Color.FromArgb(0, 230, 118);
-
-        public ModernDarkMenuRenderer() : base(new DarkColorTable()) { }
+        public ModernDarkMenuRenderer() : base(new ZincColorTable()) { }
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
@@ -37,13 +29,13 @@ namespace RazerBatteryTray
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 Rectangle r = new Rectangle(4, 1, e.Item.Width - 8, e.Item.Height - 2);
-                using (GraphicsPath path = ModernThemeHelper.GetRoundedRectangle(r, 4))
+                using (GraphicsPath path = ModernThemeHelper.GetRoundedRectangle(r, 5))
                 {
-                    using (SolidBrush b = new SolidBrush(hoverCol))
+                    using (SolidBrush b = new SolidBrush(UiTheme.Surface2))
                     {
                         e.Graphics.FillPath(b, path);
                     }
-                    using (Pen p = new Pen(hoverBorder, 1f))
+                    using (Pen p = new Pen(UiTheme.Border, 1f))
                     {
                         e.Graphics.DrawPath(p, path);
                     }
@@ -53,8 +45,8 @@ namespace RazerBatteryTray
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 Rectangle r = new Rectangle(4, 1, e.Item.Width - 8, e.Item.Height - 2);
-                using (GraphicsPath path = ModernThemeHelper.GetRoundedRectangle(r, 4))
-                using (SolidBrush b = new SolidBrush(hoverCol))
+                using (GraphicsPath path = ModernThemeHelper.GetRoundedRectangle(r, 5))
+                using (SolidBrush b = new SolidBrush(UiTheme.Surface2))
                 {
                     e.Graphics.FillPath(b, path);
                 }
@@ -63,32 +55,32 @@ namespace RazerBatteryTray
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            Color color = textCol;
+            Color color = UiTheme.Text;
             if (!e.Item.Enabled)
             {
-                color = disabledCol;
+                color = UiTheme.Faint;
             }
             else if (e.Item.ForeColor != Color.Empty && e.Item.ForeColor != SystemColors.ControlText && e.Item.ForeColor != Color.Black)
             {
-                color = e.Item.ForeColor;
+                color = UiTheme.GetReadableTextAccent(e.Item.ForeColor);
             }
             else if (e.Item.Tag != null && e.Item.Tag.ToString() == "Header")
             {
-                color = accentGreen;
+                color = UiTheme.Ok;
 
                 // Draw status dot in left check column (aligned with checkmarks)
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 float dotY = e.Item.Height / 2f;
                 float dotX = 13f;
-                float radius = 3.5f;
-                using (SolidBrush dotBrush = new SolidBrush(accentGreen))
+                float radius = 3.2f;
+                using (SolidBrush dotBrush = new SolidBrush(UiTheme.Ok))
                 {
                     e.Graphics.FillEllipse(dotBrush, dotX - radius, dotY - radius, radius * 2f, radius * 2f);
                 }
             }
             else if (e.Item.Selected)
             {
-                color = Color.White;
+                color = UiTheme.Text;
             }
 
             Rectangle textRect = new Rectangle(e.TextRectangle.X, 0, e.Item.Width - e.TextRectangle.X - 14, e.Item.Height);
@@ -113,7 +105,7 @@ namespace RazerBatteryTray
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
         {
             int y = e.Item.Height / 2;
-            using (Pen p = new Pen(separatorCol, 1f))
+            using (Pen p = new Pen(UiTheme.Border, 1f))
             {
                 e.Graphics.DrawLine(p, 8, y, e.Item.Width - 8, y);
             }
@@ -126,11 +118,11 @@ namespace RazerBatteryTray
             float centerY = e.ImageRectangle.Height > 0 ? (e.ImageRectangle.Y + e.ImageRectangle.Height / 2f) : (e.Item.Height / 2f);
 
             PointF[] pts = new PointF[] {
-                new PointF(cx - 5.0f, centerY - 0.5f),
-                new PointF(cx - 1.5f, centerY + 3.5f),
-                new PointF(cx + 5.5f, centerY - 4.5f)
+                new PointF(cx - 4.5f, centerY - 0.5f),
+                new PointF(cx - 1.2f, centerY + 3.0f),
+                new PointF(cx + 5.0f, centerY - 4.0f)
             };
-            using (Pen p = new Pen(accentGreen, 2.2f))
+            using (Pen p = new Pen(UiTheme.Ok, 2.0f))
             {
                 p.StartCap = LineCap.Round;
                 p.EndCap = LineCap.Round;
@@ -145,13 +137,13 @@ namespace RazerBatteryTray
             float centerY = e.Item.Height / 2f;
             float cx = e.ArrowRectangle.X + e.ArrowRectangle.Width / 2f;
 
-            Color arrowColor = e.Item.Selected ? Color.White : Color.FromArgb(145, 155, 175);
+            Color arrowColor = e.Item.Selected ? UiTheme.Text : UiTheme.Muted;
             PointF[] arrow = new PointF[] {
                 new PointF(cx - 2.5f, centerY - 4.5f),
                 new PointF(cx + 2.0f, centerY),
                 new PointF(cx - 2.5f, centerY + 4.5f)
             };
-            using (Pen p = new Pen(arrowColor, 1.8f))
+            using (Pen p = new Pen(arrowColor, 1.7f))
             {
                 p.StartCap = LineCap.Round;
                 p.EndCap = LineCap.Round;
@@ -162,15 +154,15 @@ namespace RazerBatteryTray
 
         protected override void OnRenderImageMargin(ToolStripRenderEventArgs e) { }
 
-        private class DarkColorTable : ProfessionalColorTable
+        private class ZincColorTable : ProfessionalColorTable
         {
-            public override Color MenuBorder { get { return Color.FromArgb(48, 54, 68); } }
+            public override Color MenuBorder { get { return UiTheme.Border; } }
             public override Color MenuItemBorder { get { return Color.Transparent; } }
-            public override Color MenuItemSelected { get { return Color.FromArgb(38, 44, 58); } }
-            public override Color ToolStripDropDownBackground { get { return Color.FromArgb(24, 27, 34); } }
-            public override Color ImageMarginGradientBegin { get { return Color.FromArgb(24, 27, 34); } }
-            public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(24, 27, 34); } }
-            public override Color ImageMarginGradientEnd { get { return Color.FromArgb(24, 27, 34); } }
+            public override Color MenuItemSelected { get { return UiTheme.Surface2; } }
+            public override Color ToolStripDropDownBackground { get { return UiTheme.Surface; } }
+            public override Color ImageMarginGradientBegin { get { return UiTheme.Surface; } }
+            public override Color ImageMarginGradientMiddle { get { return UiTheme.Surface; } }
+            public override Color ImageMarginGradientEnd { get { return UiTheme.Surface; } }
         }
     }
 }

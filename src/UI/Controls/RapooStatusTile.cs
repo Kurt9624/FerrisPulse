@@ -57,13 +57,14 @@ namespace RazerBatteryTray
             int r = Math.Max(3, (int)(8 * DpiScale));
 
             // Background & subtle border
+            Color readableAccent = UiTheme.GetReadableTextAccent(AccentColor);
             using (var path = RoundedCard.GetRoundedRectangle(new Rectangle(0, 0, w - 1, h - 1), r))
             {
-                using (var brush = new SolidBrush(Color.FromArgb(17, 20, 27)))
+                using (var brush = new SolidBrush(UiTheme.Surface2))
                 {
                     g.FillPath(brush, path);
                 }
-                using (var pen = new Pen(Color.FromArgb(38, 43, 56), 1f))
+                using (var pen = new Pen(UiTheme.Border, 1f))
                 {
                     g.DrawPath(pen, path);
                 }
@@ -73,7 +74,7 @@ namespace RazerBatteryTray
             int padX = (int)(14 * DpiScale);
             int topY = (int)(9 * DpiScale);
             using (var titleFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.2F, FontStyle.Regular, DpiScale))
-            using (var titleBrush = new SolidBrush(Color.FromArgb(145, 155, 175)))
+            using (var titleBrush = new SolidBrush(UiTheme.Muted))
             {
                 g.DrawString(Title, titleFont, titleBrush, padX, topY);
             }
@@ -90,17 +91,17 @@ namespace RazerBatteryTray
 
                     using (var bPath = RoundedCard.GetRoundedRectangle(new Rectangle(bX, bY, bW, bH), Math.Max(2, (int)(4 * DpiScale))))
                     {
-                        using (var bBrush = new SolidBrush(Color.FromArgb(28, AccentColor.R, AccentColor.G, AccentColor.B)))
+                        using (var bBrush = new SolidBrush(UiTheme.Surface))
                         {
                             g.FillPath(bBrush, bPath);
                         }
-                        using (var bPen = new Pen(Color.FromArgb(70, AccentColor.R, AccentColor.G, AccentColor.B), 1f))
+                        using (var bPen = new Pen(UiTheme.Border, 1f))
                         {
                             g.DrawPath(bPen, bPath);
                         }
                     }
 
-                    using (var bTextBrush = new SolidBrush(AccentColor))
+                    using (var bTextBrush = new SolidBrush(readableAccent))
                     {
                         g.DrawString(Badge, badgeFont, bTextBrush, bX + (int)(4 * DpiScale), bY + (int)(1 * DpiScale));
                     }
@@ -113,7 +114,7 @@ namespace RazerBatteryTray
             // Center: Big ValueText + UnitText - mathematically centered between Title and Footnote
             int valY = (topY + footY) / 2 - (int)(9 * DpiScale);
             using (var valFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 14.5F, FontStyle.Bold, DpiScale))
-            using (var valBrush = new SolidBrush(AccentColor))
+            using (var valBrush = new SolidBrush(readableAccent))
             {
                 g.DrawString(ValueText, valFont, valBrush, padX - (int)(2 * DpiScale), valY);
                 var valSz = TextRenderer.MeasureText(ValueText, valFont);
@@ -121,7 +122,7 @@ namespace RazerBatteryTray
                 if (!string.IsNullOrEmpty(UnitText))
                 {
                     using (var unitFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.5F, FontStyle.Regular, DpiScale))
-                    using (var unitBrush = new SolidBrush(Color.FromArgb(135, 145, 165)))
+                    using (var unitBrush = new SolidBrush(UiTheme.Muted))
                     {
                         int unitX = padX + valSz.Width - (int)(6 * DpiScale);
                         int unitY = valY + (int)(5 * DpiScale);
@@ -131,7 +132,7 @@ namespace RazerBatteryTray
             }
 
             using (var footFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 7.6F, FontStyle.Regular, DpiScale))
-            using (var footBrush = new SolidBrush(Color.FromArgb(115, 125, 145)))
+            using (var footBrush = new SolidBrush(UiTheme.Muted))
             {
                 g.DrawString(Footnote, footFont, footBrush, padX, footY);
             }

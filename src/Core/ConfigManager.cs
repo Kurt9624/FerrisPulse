@@ -123,7 +123,7 @@ namespace RazerBatteryTray
 
         public static bool GetAutoCheckUpdate()
         {
-            return GetBool(AutoCheckUpdate, true);
+            return GetBool(AutoCheckUpdate, false);
         }
 
         public static void SetAutoCheckUpdate(bool enabled)

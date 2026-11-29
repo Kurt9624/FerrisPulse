@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // 模块名称: Program.cs
 // 所属区域: Core (核心管理层)
 // 核心职责:
@@ -32,6 +32,20 @@ namespace RazerBatteryTray
 
         private static Mutex appMutex = null;
 
+        private static void WriteCrashLog(string kind, string detail)
+        {
+            try
+            {
+                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FerrisPulse");
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                string logPath = Path.Combine(dir, "crash.log");
+                string entry = string.Format("[{0:yyyy-MM-dd HH:mm:ss}] [{1}]\r\n{2}\r\n----------------------------------------\r\n",
+                    DateTime.Now, kind ?? "Error", detail ?? "");
+                File.AppendAllText(logPath, entry, System.Text.Encoding.UTF8);
+            }
+            catch { }
+        }
+
         public static void ReleaseSingleInstanceMutex()
         {
             if (appMutex != null)
@@ -52,12 +66,11 @@ namespace RazerBatteryTray
             }
             catch { }
 
-            // 1.1 清理自更新残留备份 (.old)：仅当"没有待确认更新"时才删（U2 —— .old 是唯一退路，
-            //     存在 UpdatePending 标记说明上次换版后新版本没走完主循环，必须留着它做回滚）
+            // 1.1 静默清理自更新残留的旧版本备份 (.old)
             try
             {
                 string oldBackup = Application.ExecutablePath + ".old";
-                if (File.Exists(oldBackup) && !UpdateManager.HasPendingUpdate())
+                if (File.Exists(oldBackup))
                 {
                     File.Delete(oldBackup);
                 }
@@ -78,15 +91,17 @@ namespace RazerBatteryTray
             }
             catch { }
 
-            // 4. 全局未捕获异常安全兜底
+            // 4. 全局未捕获异常安全兜底（同步落盘 crash.log 便于事后溯源）
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => {
                 string msg = e.Exception != null ? (e.Exception.Message + "\n\n" + e.Exception.StackTrace) : "未知线程异常";
+                WriteCrashLog("ThreadException", msg);
                 MessageBox.Show("程序发生异常: " + msg, "FerrisPulse · 灵脉 - 错误提示", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
             AppDomain.CurrentDomain.UnhandledException += (s, e) => {
                 Exception ex = e.ExceptionObject as Exception;
                 string msg = ex != null ? (ex.Message + "\n\n" + ex.StackTrace) : "未知系统错误";
+                WriteCrashLog("UnhandledException", msg);
                 MessageBox.Show("未处理的致命异常: " + msg, "FerrisPulse · 灵脉 - 致命错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
 
@@ -252,25 +267,6 @@ namespace RazerBatteryTray
                     return;
                 }
             }
-
-            // 6.4 [U2] 自更新回滚检查：上次替换后新版本没走完主循环（标记仍在）→ 回滚到 .old 并重启
-            try
-            {
-                if (UpdateManager.TryRollbackPendingUpdate())
-                {
-                    ReleaseSingleInstanceMutex();
-                    return;
-                }
-            }
-            catch { }
-
-            // 6.5 [P2] 一次性历史数据迁移：把原先塞在"读取自定义设备"路径里的三类脏数据纠正
-            //     集中到启动时执行（幂等，凭 HKCU\Software\FerrisPulse\MigrationVersion 记录版本）
-            try
-            {
-                DeviceManager.MigrateCustomDevicesOnce();
-            }
-            catch { }
 
             // 7. 启动主窗体消息循环
             Application.EnableVisualStyles();

@@ -57,7 +57,7 @@ namespace RazerBatteryTray
             this.FormBorderStyle = FormBorderStyle.None;
             this.ShowInTaskbar = false;
             this.StartPosition = FormStartPosition.Manual;
-            this.BackColor = Color.FromArgb(20, 23, 31);
+            this.BackColor = UiTheme.Surface;
             this.DoubleBuffered = true;
             this.SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
@@ -252,17 +252,17 @@ namespace RazerBatteryTray
             int w = Width;
             int h = Height;
 
-            // 1. Outer Border & Dark Fill
+            // 1. Outer Border & Zinc Fill
             using (var borderPath = CreateRoundedPath(new Rectangle(0, 0, w - 1, h - 1), (int)(10 * DpiScale)))
             {
-                using (var bgBrush = new SolidBrush(Color.FromArgb(20, 23, 31))) g.FillPath(bgBrush, borderPath);
-                using (var borderPen = new Pen(Color.FromArgb(48, 54, 72), 1.2f)) g.DrawPath(borderPen, borderPath);
+                using (var bgBrush = new SolidBrush(UiTheme.Surface)) g.FillPath(bgBrush, borderPath);
+                using (var borderPen = new Pen(UiTheme.BorderStrong, 1.0f)) g.DrawPath(borderPen, borderPath);
             }
 
             // 2. Header
             int curY = pad;
             using (var titleFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 9.5F, FontStyle.Bold, DpiScale))
-            using (var titleBrush = new SolidBrush(Color.FromArgb(170, 180, 205)))
+            using (var titleBrush = new SolidBrush(UiTheme.Muted))
             {
                 g.DrawString("外设切换与监控", titleFont, titleBrush, pad + 2, curY + 2);
             }
@@ -274,7 +274,7 @@ namespace RazerBatteryTray
             }
             string statusStr = string.Format("● {0} 个设备在线", onlineCount);
             using (var stFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8.2F, FontStyle.Bold, DpiScale))
-            using (var stBrush = new SolidBrush(Color.FromArgb(0, 230, 118)))
+            using (var stBrush = new SolidBrush(UiTheme.Ok))
             {
                 var sz = TextRenderer.MeasureText(statusStr, stFont);
                 g.DrawString(statusStr, stFont, stBrush, w - pad - sz.Width, curY + 4);
@@ -298,12 +298,13 @@ namespace RazerBatteryTray
                     bool isHov = (i == hoveredCardIdx);
                     Rectangle cardRect = new Rectangle(pad, curY, cardW, cardH);
 
-                    Color cardBg = isSel 
-                        ? Color.FromArgb(28, 38, 48) 
-                        : (isHov ? Color.FromArgb(34, 40, 54) : Color.FromArgb(25, 29, 40));
-                    Color cardBorder = isSel 
-                        ? dev.BrandColor 
-                        : (isHov ? Color.FromArgb(70, 80, 105) : Color.FromArgb(40, 46, 62));
+                    Color devAccent = UiTheme.GetReadableTextAccent(dev.BrandColor);
+                    Color cardBg = isSel
+                        ? UiTheme.Surface2
+                        : (isHov ? UiTheme.Surface2 : UiTheme.Surface);
+                    Color cardBorder = isSel
+                        ? devAccent
+                        : (isHov ? UiTheme.BorderStrong : UiTheme.Border);
 
                     using (var cPath = CreateRoundedPath(cardRect, (int)(8 * DpiScale)))
                     {
@@ -319,29 +320,27 @@ namespace RazerBatteryTray
 
                     using (var iconPath = CreateRoundedPath(iconRect, iconSize / 2))
                     {
-                        using (var ib = new SolidBrush(Color.FromArgb(32, dev.BrandColor.R, dev.BrandColor.G, dev.BrandColor.B))) g.FillPath(ib, iconPath);
-                        using (var ip = new Pen(Color.FromArgb(90, dev.BrandColor.R, dev.BrandColor.G, dev.BrandColor.B), 1f)) g.DrawPath(ip, iconPath);
+                        using (var ib = new SolidBrush(UiTheme.Surface2)) g.FillPath(ib, iconPath);
+                        using (var ip = new Pen(UiTheme.Border, 1f)) g.DrawPath(ip, iconPath);
                     }
 
                     // Vector Icon: Perfectly centered inside iconRect!
-                    ModernThemeHelper.DrawModernDeviceIcon(g, iconRect, dev.Category, dev.BrandColor);
+                    ModernThemeHelper.DrawModernDeviceIcon(g, iconRect, dev.Category, devAccent);
 
                     // Middle: Device Name & Subtitle
                     int textX = iconX + iconSize + (int)(10 * DpiScale);
                     using (var nameFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 9.5F, FontStyle.Bold, DpiScale))
-                    using (var nameBrush = new SolidBrush(Color.FromArgb(245, 248, 255)))
                     {
                         int availW = Math.Max((int)(40 * DpiScale), pad + cardW - (int)(92 * DpiScale) - textX);
-                        TextRenderer.DrawText(g, dev.DisplayName, nameFont, new Rectangle(textX, curY + (int)(8 * DpiScale), availW, (int)(22 * DpiScale)), Color.FromArgb(245, 248, 255), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                        TextRenderer.DrawText(g, dev.DisplayName, nameFont, new Rectangle(textX, curY + (int)(8 * DpiScale), availW, (int)(22 * DpiScale)), UiTheme.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
                     }
 
                     // Subtitle
                     string subText = dev.IsConnected ? string.Format("● {0} 在线", dev.Transport) : (dev.BatteryPercent > 0 ? string.Format("● 离线 (记忆 {0}%)", dev.BatteryPercent) : "● 离线");
-                    Color subCol = dev.IsConnected ? Color.FromArgb(0, 230, 118) : Color.FromArgb(140, 145, 160);
+                    Color subCol = dev.IsConnected ? UiTheme.Ok : UiTheme.Muted;
                     if (dev.IsPrimary) subText += "  [托盘常驻]";
 
                     using (var subFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 8F, FontStyle.Regular, DpiScale))
-                    using (var subBrush = new SolidBrush(subCol))
                     {
                         int availSubW = Math.Max((int)(40 * DpiScale), pad + cardW - (int)(92 * DpiScale) - textX);
                         TextRenderer.DrawText(g, subText, subFont, new Rectangle(textX, curY + (int)(30 * DpiScale), availSubW, (int)(20 * DpiScale)), subCol, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
@@ -354,7 +353,7 @@ namespace RazerBatteryTray
                     if (isSel)
                     {
                         using (var checkFont = DpiScaleHelper.CreateScaledFont("Segoe UI", 11.5F, FontStyle.Bold, DpiScale))
-                        using (var checkBrush = new SolidBrush(dev.BrandColor))
+                        using (var checkBrush = new SolidBrush(devAccent))
                         {
                             var chkSz = TextRenderer.MeasureText("✓", checkFont);
                             g.DrawString("✓", checkFont, checkBrush, cardRight - (int)(17 * DpiScale) - (chkSz.Width / 2), curY + (cardH - chkSz.Height) / 2);
@@ -363,7 +362,7 @@ namespace RazerBatteryTray
 
                     int rightAnchor = cardRight - checkSlotW - (int)(4 * DpiScale);
 
-                    bool isWired = dev.IsConnected && dev.Category == DeviceCategory.Keyboard && dev.Transport != null && 
+                    bool isWired = dev.IsConnected && dev.Category == DeviceCategory.Keyboard && dev.Transport != null &&
                                    (dev.Transport.IndexOf("有线", StringComparison.OrdinalIgnoreCase) >= 0 || dev.Transport.IndexOf("USB", StringComparison.OrdinalIgnoreCase) >= 0);
                     bool isCharging = dev.IsConnected && (dev.IsCharging || isWired || (dev.Brand == "NuPhy" && dev.Category == DeviceCategory.Keyboard && dev.BatteryPercent >= 100));
 
@@ -371,7 +370,7 @@ namespace RazerBatteryTray
                     {
                         string chgText = "充电中";
                         using (var battFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 10F, FontStyle.Bold, DpiScale))
-                        using (var battBrush = new SolidBrush(dev.BrandColor))
+                        using (var battBrush = new SolidBrush(devAccent))
                         {
                             var bSz = TextRenderer.MeasureText(chgText, battFont);
                             float iconH = 12.5f * DpiScale;
@@ -383,7 +382,7 @@ namespace RazerBatteryTray
                             float iconCx = startX + iconW / 2f;
                             float iconCy = curY + cardH / 2f;
 
-                            ModernThemeHelper.DrawVectorLightning(g, iconCx, iconCy, iconH, dev.BrandColor);
+                            ModernThemeHelper.DrawVectorLightning(g, iconCx, iconCy, iconH, devAccent);
                             g.DrawString(chgText, battFont, battBrush, startX + iconW + spacing, curY + (cardH - bSz.Height) / 2);
                         }
                     }
@@ -394,7 +393,7 @@ namespace RazerBatteryTray
                             : (dev.IsConnected && dev.Category == DeviceCategory.Keyboard ? "免驱" : "--");
 
                         using (var battFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 10.5F, FontStyle.Bold, DpiScale))
-                        using (var battBrush = new SolidBrush(dev.IsConnected ? dev.BrandColor : Color.FromArgb(140, 145, 160)))
+                        using (var battBrush = new SolidBrush(dev.IsConnected ? devAccent : UiTheme.Muted))
                         {
                             var bSz = TextRenderer.MeasureText(battStr, battFont);
                             g.DrawString(battStr, battFont, battBrush, rightAnchor - bSz.Width, curY + (cardH - bSz.Height) / 2);
@@ -409,11 +408,11 @@ namespace RazerBatteryTray
                 Rectangle cardRect = new Rectangle(pad, curY, cardW, cardH);
                 using (var cPath = CreateRoundedPath(cardRect, (int)(8 * DpiScale)))
                 {
-                    using (var cb = new SolidBrush(Color.FromArgb(25, 29, 40))) g.FillPath(cb, cPath);
-                    using (var cp = new Pen(Color.FromArgb(40, 46, 62), 1f)) g.DrawPath(cp, cPath);
+                    using (var cb = new SolidBrush(UiTheme.Surface2)) g.FillPath(cb, cPath);
+                    using (var cp = new Pen(UiTheme.Border, 1f)) g.DrawPath(cp, cPath);
                 }
                 using (var tipFont = DpiScaleHelper.CreateScaledFont("Microsoft YaHei UI", 9F, FontStyle.Regular, DpiScale))
-                using (var tipBrush = new SolidBrush(Color.FromArgb(160, 170, 190)))
+                using (var tipBrush = new SolidBrush(UiTheme.Muted))
                 {
                     string tip = "暂无在线外设，请通过顶部添加按钮配置设备";
                     var sz = TextRenderer.MeasureText(tip, tipFont);

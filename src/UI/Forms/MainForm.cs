@@ -1,4 +1,4 @@
-﻿// ⚠️ AI 维护准则 (AI MAINTENANCE DIRECTIVE - DO NOT REMOVE) ⚠️
+// ⚠️ AI 维护准则 (AI MAINTENANCE DIRECTIVE - DO NOT REMOVE) ⚠️
 
 // 1. 目标平台与编译规范：严格维持 C# 5.0 语法标准与 .NET Framework 4.0 兼容性。严禁引入任何第三方包或依赖。
 
@@ -226,6 +226,11 @@ namespace RazerBatteryTray
         private string trayContextDeviceId = null;
         private bool isSlotContextOpening = false;
         private bool isTogglingWindow = false;
+        private bool isShowingWindow = false;
+        private volatile bool isRecreatingHandle = false;
+        private int lastShowWindowTick = 0;
+        private readonly object pendingUiLock = new object();
+        private readonly Queue<Action> pendingUiActions = new Queue<Action>();
 
         private ContextMenuStrip contextMenu;
 
@@ -263,9 +268,25 @@ namespace RazerBatteryTray
 
         private ToolStripMenuItem rateMenu;
 
+        private ToolStripMenuItem competitiveModeMenuItem;
+
+        private ToolStripMenuItem hyperModeMenuItem;
+
+        private ToolStripMenuItem autoGameCompToggleItem;
+
+        private ToolStripMenuItem autoGameHyperToggleItem;
+
+        private ToolStripMenuItem autoGameSpeedClickToggleItem;
+
+        private ToolStripMenuItem lodMenu;
+
+        private ToolStripMenuItem autoGameLodToggleItem;
+
         private ToolStripMenuItem showItem;
 
         private ToolStripMenuItem refreshItem;
+
+        private ToolStripMenuItem pauseCommMenuItem;
 
         private ToolStripMenuItem prioMenuItem;
 
@@ -490,45 +511,6 @@ namespace RazerBatteryTray
             return null;
         }
 
-        public static CustomDeviceAction GetGameOptSyncAction(MouseBatteryInfo dev)
-        {
-            if (dev == null || dev.Capabilities == null || dev.Capabilities.CustomActions == null) return null;
-            var list = dev.Capabilities.CustomActions;
-            for (int i = 0; i < list.Count; i++)
-            {
-                CustomDeviceAction act = list[i];
-                if (act != null && act.ActionType == CustomActionType.Toggle && act.SyncWithGameOptimization)
-                {
-                    return act;
-                }
-            }
-            return null;
-        }
-
-        private bool HasGameOptSyncAction(MouseBatteryInfo dev)
-        {
-            if (dev == null || dev.Category != DeviceCategory.Mouse) return false;
-            HardwareDriverRegistry.EnsureCapabilitiesInitialized(dev);
-            return GetGameOptSyncAction(dev) != null;
-        }
-
-        private bool IsAnyAutoGameOptEnabledForDevice(MouseBatteryInfo dev)
-        {
-            return autoGameRateEnabled || autoGameDpiEnabled || (autoGameCustomActionEnabled && HasGameOptSyncAction(dev));
-        }
-
-        private int GetExpandedGameOptCardBaseHeight(MouseBatteryInfo dev)
-        {
-            return HasGameOptSyncAction(dev) ? 283 : 255;
-        }
-
-        private static string FormatGameOptSyncLabel(CustomDeviceAction act)
-        {
-            if (act == null) return "进游戏同步开启竞技固件";
-            string name = !string.IsNullOrEmpty(act.ActiveText) ? act.ActiveText : (!string.IsNullOrEmpty(act.Title) ? act.Title : act.ActionId);
-            return "进游戏同步开启 " + name;
-        }
-
         private int lastMonitoredValkyrieDpi = -1;
         private int lastMonitoredValkyrieStage = -1;
         private int lastMonitoredLogitechDpi = -1;
@@ -587,15 +569,49 @@ namespace RazerBatteryTray
 
         private bool autoGameDpiEnabled = false;
 
-        private bool autoGameCustomActionEnabled = false;
-
-        private bool hasCustomActionDesktopBaseline = false;
-
-        private bool customActionDesktopBaselineValue = false;
-
         private int gameDpiStage = 2;
 
         private int desktopDpiStage = 0;
+
+        private bool autoGameCompModeEnabled = false;
+
+        private bool gameCompetitiveMode = true;
+
+        private bool desktopCompetitiveMode = false;
+
+        private bool? inGameRuntimeCompetitiveMode = null;
+
+        private bool autoGameHyperModeEnabled = false;
+
+        private bool gameHyperMode = true;
+
+        private bool desktopHyperMode = false;
+
+        private bool? inGameRuntimeHyperMode = null;
+
+        private bool autoGameSpeedClickEnabled = false;
+
+        private bool gameSpeedClickSlot1 = true;
+
+        private bool gameSpeedClickSlot2 = true;
+
+        private bool desktopSpeedClickSlot1 = false;
+
+        private bool desktopSpeedClickSlot2 = false;
+
+        private bool? inGameRuntimeSpeedClickSlot1 = null;
+
+        private bool? inGameRuntimeSpeedClickSlot2 = null;
+
+        private bool autoGameLodEnabled = false;
+
+        private int gameLodTenthsMm = 7;
+
+        private int desktopLodTenthsMm = 10;
+
+        private int inGameRuntimeLodTenthsMm = 0;
+
+        private int[] lodOptionValues = new int[] { 7, 10, 20 };
 
         // DPI 硬件下发单任务防抖调度与后台轮询避让
         internal class DpiDispatchTarget
@@ -625,17 +641,9 @@ namespace RazerBatteryTray
 
         private int outOfGameTickCount = 0;
 
-        // ===== [P4b 游戏侦测提速] =====
-        // 侦测周期从 1000ms 降到 500ms（GameMonitorIntervalMs），把"进/出游戏"的判定延迟砍半；
-        // 但单拍 DetectCurrentGameRunning 实测约 10ms（仅 2 个守护进程时），原先跑在 UI 线程，
-        // 500ms 周期会变成每 0.5s 卡一下，因此探测整体挪到线程池 + 在途闸门（绝不堆叠）。
-        // 同时引入"预取票"：第 1 拍命中就在后台线程把 GameProfile 与目标档位算好
-        // （GetActiveGameProfile 实测约 15ms），第 2 拍确认时直接落盘。
-        public const int GameMonitorIntervalMs = 500;
-        private const int GameOptTicketMaxAgeMs = 3000;
-        private int gameDetectInFlight = 0;
-        private GameOptTicket pendingGameOptTicket = null;
-        private readonly object pendingGameOptTicketLock = new object();
+        private string activeGameProfileKey = "";
+
+        private int profileSwitchTickCount = 0;
 
         private bool gameRateNotifyOsd = true;
 
@@ -653,8 +661,6 @@ namespace RazerBatteryTray
 
         private ModernCheckBox chkAutoGameDpi;
 
-        private ModernCheckBox chkAutoGameCustomAction;
-
         private ModernButton btnManageGames;
 
         private Label lblLiveRateBadge;
@@ -666,6 +672,52 @@ namespace RazerBatteryTray
         private Label lblGameRateTitle;
 
         private ModernSegmentButton[] btnGameRates;
+
+        private Label lblCompModeTitle;
+
+        private ModernSegmentButton btnCompModeOff;
+
+        private ModernSegmentButton btnCompModeOn;
+
+        private Label lblHyperModeTitle;
+
+        private Label lblHyperModeSub;
+
+        private ModernCheckBox chkHyperMode;
+
+        private Label lblSpeedClickTitle;
+
+        private Label lblSpeedClickSub;
+
+        private ModernCheckBox chkSpeedClickSlot1;
+
+        private ModernCheckBox chkSpeedClickSlot2;
+
+        private ModernCheckBox chkAutoGameCompMode;
+
+        private ModernSegmentButton btnGameCompOff;
+
+        private ModernSegmentButton btnGameCompOn;
+
+        private ModernCheckBox chkAutoGameHyperMode;
+
+        private ModernSegmentButton btnGameHyperOff;
+
+        private ModernSegmentButton btnGameHyperOn;
+
+        private ModernCheckBox chkAutoGameSpeedClick;
+
+        private ModernCheckBox chkGameSpeedClickSlot1;
+
+        private ModernCheckBox chkGameSpeedClickSlot2;
+
+        private Label lblLodTitle;
+
+        private ModernSegmentButton[] btnLodOptions;
+
+        private ModernCheckBox chkAutoGameLod;
+
+        private ModernSegmentButton[] btnGameLodOptions;
 
         private Label lblNotifyModeTitle;
 
@@ -707,8 +759,6 @@ namespace RazerBatteryTray
         private ToolStripMenuItem autoGameRateToggleItem;
 
         private ToolStripMenuItem autoGameDpiToggleItem;
-
-        private ToolStripMenuItem autoGameCustomActionToggleItem;
 
         private ToolStripMenuItem gameRateSub;
 
@@ -790,8 +840,6 @@ namespace RazerBatteryTray
 
         private ToolStripSeparator nuphyTraySep;
 
-        private readonly List<ToolStripMenuItem> dynamicCustomActionTrayItems = new List<ToolStripMenuItem>();
-
 
 
         // Visual controls - Card 3: Settings & Preferences
@@ -799,6 +847,12 @@ namespace RazerBatteryTray
         private RoundedCard cardSettings;
 
         private Label lblSettingsTitle;
+
+        private Label lblThemeTitle;
+
+        private ModernSegmentButton btnThemeDark;
+
+        private ModernSegmentButton btnThemeLight;
 
         private Label lblStyleTitle;
 
@@ -901,7 +955,53 @@ namespace RazerBatteryTray
 
 
 
-        // Multi-Device Controls & State
+        // Multi-Device Controls & OpenMouse Control Workbench Navigation
+
+        private OpenMouseSidebar openMouseSidebar;
+
+        private OpenMouseTabWell openMouseTabWell;
+
+        private OpenMouseSetupHero openMouseSetupHero;
+
+        private RoundedCard cardThemeSettings;
+
+        private Label lblThemeCardTitle;
+
+        private Label lblThemeCardSub;
+
+        private OpenMouseThemePicker openMouseThemePicker;
+
+        private Label lblBreadcrumb;
+
+        private Label lblPageTitle;
+
+        private Label lblPageSub;
+
+        private Label lblBatteryCardTitle;
+
+        private Label lblBatteryCardHint;
+
+        private ModernButton btnPersonalize;
+
+        private bool sidebarCollapsed = false;
+
+        private int deviceSubTab = 0; // 0 = 概览 (Overview), 1 = 性能调节 (Performance)
+
+        private Panel pnlTopBar;
+
+        private HyperTabBar hyperTabBar;
+
+        private int activeMainTab = 0; // 0 = 设备, 1 = 游戏联动, 2 = 界面设置
+
+        private RoundedCard cardGameOpt;
+
+        private Label lblGameOptTitle;
+
+        private Label lblGameOptSub;
+
+        private Label lblGameOptEmpty;
+
+        private ModernButton btnTopTheme;
 
         private FocusDeviceSelector focusDeviceSelector;
 
@@ -1111,8 +1211,6 @@ namespace RazerBatteryTray
 
                 StartGameMonitor();
 
-                StartPeriodicUpdateCheck();
-
                 StartWakeupEventListener();
 
                 // 挂载操作系统会话注销、关机与电源睡眠/唤醒守护
@@ -1132,7 +1230,7 @@ namespace RazerBatteryTray
                             System.Threading.Thread.Sleep(1500);
                             try
                             {
-                                this.BeginInvoke(new Action(() => {
+                                this.SafeBeginInvoke(new Action(() => {
                                     calibratedStartupDevices.Clear();
                                     var activeMouse = GetActiveMouseDevice();
                                     if (activeMouse != null) PerformStartupDesktopCalibration(activeMouse);
@@ -1206,7 +1304,7 @@ namespace RazerBatteryTray
 
                             {
 
-                                this.BeginInvoke(new Action(() =>
+                                this.SafeBeginInvoke(new Action(() =>
 
                                 {
 
@@ -1281,6 +1379,73 @@ namespace RazerBatteryTray
             {
                 EnableMouseWakeDetector(true);
             }
+            FlushPendingUiActions();
+        }
+
+        internal void SafeBeginInvoke(Action action)
+        {
+            if (action == null || this.IsDisposed || this.Disposing) return;
+            if (isRecreatingHandle || !this.IsHandleCreated)
+            {
+                lock (pendingUiLock)
+                {
+                    if (pendingUiActions.Count < 64)
+                    {
+                        pendingUiActions.Enqueue(action);
+                    }
+                }
+                return;
+            }
+            try
+            {
+                this.BeginInvoke(new Action(() =>
+                {
+                    if (this.IsDisposed || this.Disposing) return;
+                    try { action(); } catch { }
+                }));
+            }
+            catch (InvalidOperationException)
+            {
+                if (!this.IsDisposed && !this.Disposing)
+                {
+                    lock (pendingUiLock)
+                    {
+                        if (pendingUiActions.Count < 64)
+                        {
+                            pendingUiActions.Enqueue(action);
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void FlushPendingUiActions()
+        {
+            if (this.IsDisposed || this.Disposing || !this.IsHandleCreated || isRecreatingHandle) return;
+            List<Action> batch = null;
+            lock (pendingUiLock)
+            {
+                if (pendingUiActions.Count == 0) return;
+                batch = new List<Action>(pendingUiActions.Count);
+                while (pendingUiActions.Count > 0)
+                {
+                    batch.Add(pendingUiActions.Dequeue());
+                }
+            }
+            if (batch == null || batch.Count == 0) return;
+            try
+            {
+                this.BeginInvoke(new Action(() =>
+                {
+                    if (this.IsDisposed || this.Disposing) return;
+                    for (int i = 0; i < batch.Count; i++)
+                    {
+                        try { batch[i](); } catch { }
+                    }
+                }));
+            }
+            catch { }
         }
 
         protected override void OnHandleDestroyed(EventArgs e)
@@ -1360,9 +1525,6 @@ namespace RazerBatteryTray
                 base.OnLoad(e);
 
                 RestoreWindowPosition();
-
-                // [U2] 新版本已成功走到主循环：确认更新健康（清 pending 标记并删除 .old 退路）
-                UpdateManager.ConfirmUpdateHealthy();
 
             }
 
@@ -1530,75 +1692,109 @@ namespace RazerBatteryTray
 
 
         private void ShowWindow(MouseBatteryInfo targetDev = null)
-
         {
+            if (this.IsDisposed || this.Disposing || isShowingWindow) return;
 
+            isShowingWindow = true;
             allowVisibleCore = true;
-
             isRestoringPosition = true;
-
             try
-
             {
+                int nowTick = Environment.TickCount;
+                bool recentlyShown = this.Visible && this.WindowState != FormWindowState.Minimized &&
+                    unchecked(nowTick - lastShowWindowTick) >= 0 && unchecked(nowTick - lastShowWindowTick) < 350;
 
-                RestoreWindowPosition();
-
-                var devToSelect = targetDev ?? GetPreferredStartupDevice();
-
-                if (devToSelect != null)
-
+                if (recentlyShown)
                 {
-
-                    SelectDeviceView(devToSelect);
-
+                    if (targetDev != null && (selectedDevice == null ||
+                        !string.Equals(selectedDevice.DeviceId, targetDev.DeviceId, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        SelectDeviceView(targetDev);
+                    }
+                    if (this.IsHandleCreated && !this.IsDisposed)
+                    {
+                        try { NativeMethods.ForceForegroundWindow(this.Handle); } catch { }
+                        try { this.Activate(); } catch { }
+                    }
+                    return;
                 }
 
-
+                RestoreWindowPosition();
+                var devToSelect = targetDev ?? GetPreferredStartupDevice();
+                if (devToSelect != null)
+                {
+                    SelectDeviceView(devToSelect);
+                }
 
                 if (!this.Visible)
                 {
                     try
                     {
-                        this.RecreateHandle();
-                        RestoreWindowPosition();
-                        float liveScale = DpiScaleHelper.GetDpiScaleForWindow(this.Handle);
-                        if (liveScale >= 1.0f && Math.Abs(liveScale - this.systemDpiScale) > 0.01f)
+                        if (this.IsHandleCreated && !this.IsDisposed && !isRecreatingHandle)
                         {
-                            this.systemDpiScale = liveScale;
-                            if (this.userZoomScale < DpiScaleHelper.MinScale)
+                            isRecreatingHandle = true;
+                            try
                             {
-                                Screen scr = Screen.FromHandle(this.Handle);
-                                this.dpiScale = DpiScaleHelper.ClampScaleToScreen(liveScale, scr, DpiScaleHelper.DefaultExpandedBaseHeight);
+                                this.RecreateHandle();
                             }
-                            ApplyDpiScaleToControls();
+                            finally
+                            {
+                                isRecreatingHandle = false;
+                            }
+                        }
+                        if (!this.IsHandleCreated && !this.IsDisposed)
+                        {
+                            this.CreateHandle();
+                        }
+                        RestoreWindowPosition();
+                        if (this.IsHandleCreated && !this.IsDisposed)
+                        {
+                            float liveScale = DpiScaleHelper.GetDpiScaleForWindow(this.Handle);
+                            if (liveScale >= 1.0f && Math.Abs(liveScale - this.systemDpiScale) > 0.01f)
+                            {
+                                this.systemDpiScale = liveScale;
+                                if (this.userZoomScale < DpiScaleHelper.MinScale)
+                                {
+                                    Screen scr = Screen.FromHandle(this.Handle);
+                                    this.dpiScale = DpiScaleHelper.ClampScaleToScreen(liveScale, scr, DpiScaleHelper.DefaultExpandedBaseHeight);
+                                }
+                                ApplyDpiScaleToControls();
+                            }
                         }
                     }
-                    catch { }
+                    catch
+                    {
+                        isRecreatingHandle = false;
+                    }
 
-                    this.WindowState = FormWindowState.Normal;
-                    this.Show();
+                    if (!this.IsDisposed)
+                    {
+                        this.WindowState = FormWindowState.Normal;
+                        this.Show();
+                    }
                 }
                 else if (this.WindowState == FormWindowState.Minimized)
                 {
                     this.WindowState = FormWindowState.Normal;
                 }
 
-                NativeMethods.ForceForegroundWindow(this.Handle);
+                lastShowWindowTick = Environment.TickCount;
 
-                this.Activate();
+                if (this.IsHandleCreated && !this.IsDisposed)
+                {
+                    try { NativeMethods.ForceForegroundWindow(this.Handle); } catch { }
+                    try { this.Activate(); } catch { }
+                }
 
+                FlushPendingUiActions();
                 SyncAllDevicesPhysicalState();
-
             }
-
+            catch { }
             finally
-
             {
-
                 isRestoringPosition = false;
-
+                isShowingWindow = false;
             }
-
         }
 
 
@@ -2126,9 +2322,49 @@ namespace RazerBatteryTray
 
                         if (autoGameDpiVal != null) autoGameDpiEnabled = (int)autoGameDpiVal == 1;
 
-                        var autoGameCustomVal = key.GetValue("AutoGameCustomActionEnabled");
+                        var autoGameCompVal = key.GetValue("AutoGameCompModeEnabled");
+                        if (autoGameCompVal != null) autoGameCompModeEnabled = (int)autoGameCompVal == 1;
 
-                        if (autoGameCustomVal != null) autoGameCustomActionEnabled = (int)autoGameCustomVal == 1;
+                        var gameCompVal = key.GetValue("GameTargetCompetitiveMode");
+                        if (gameCompVal != null) gameCompetitiveMode = (int)gameCompVal == 1;
+
+                        var deskCompVal = key.GetValue("DesktopCompetitiveMode");
+                        if (deskCompVal != null) desktopCompetitiveMode = (int)deskCompVal == 1;
+
+                        var autoGameHyperVal = key.GetValue("AutoGameHyperModeEnabled");
+                        if (autoGameHyperVal != null) autoGameHyperModeEnabled = (int)autoGameHyperVal == 1;
+
+                        var gameHyperVal = key.GetValue("GameTargetHyperMode");
+                        if (gameHyperVal != null) gameHyperMode = (int)gameHyperVal == 1;
+
+                        var deskHyperVal = key.GetValue("DesktopHyperMode");
+                        if (deskHyperVal != null) desktopHyperMode = (int)deskHyperVal == 1;
+
+                        var autoGameScVal = key.GetValue("AutoGameSpeedClickEnabled");
+                        if (autoGameScVal != null) autoGameSpeedClickEnabled = (int)autoGameScVal == 1;
+
+                        var gameSc1Val = key.GetValue("GameTargetSpeedClickSlot1");
+                        if (gameSc1Val != null) gameSpeedClickSlot1 = (int)gameSc1Val == 1;
+
+                        var gameSc2Val = key.GetValue("GameTargetSpeedClickSlot2");
+                        if (gameSc2Val != null) gameSpeedClickSlot2 = (int)gameSc2Val == 1;
+
+                        var deskSc1Val = key.GetValue("DesktopSpeedClickSlot1");
+                        if (deskSc1Val != null) desktopSpeedClickSlot1 = (int)deskSc1Val == 1;
+
+                        var deskSc2Val = key.GetValue("DesktopSpeedClickSlot2");
+                        if (deskSc2Val != null) desktopSpeedClickSlot2 = (int)deskSc2Val == 1;
+
+                        var autoGameLodVal = key.GetValue("AutoGameLodEnabled");
+                        if (autoGameLodVal != null) autoGameLodEnabled = (int)autoGameLodVal == 1;
+
+                        var gameLodVal = key.GetValue("GameTargetLodTenthsMm");
+
+                        if (gameLodVal != null && (int)gameLodVal > 0) gameLodTenthsMm = (int)gameLodVal;
+
+                        var deskLodVal = key.GetValue("DesktopLodTenthsMm");
+
+                        if (deskLodVal != null && (int)deskLodVal > 0) desktopLodTenthsMm = (int)deskLodVal;
 
 
 
@@ -2372,9 +2608,35 @@ var gameRateVal = key.GetValue("GameTargetPollingRate");
 
                 if (autoGameDpiToggleItem != null) autoGameDpiToggleItem.Checked = autoGameDpiEnabled;
 
-                if (chkAutoGameCustomAction != null) chkAutoGameCustomAction.Checked = autoGameCustomActionEnabled;
+                if (competitiveModeMenuItem != null) competitiveModeMenuItem.Checked = desktopCompetitiveMode;
 
-                if (autoGameCustomActionToggleItem != null) autoGameCustomActionToggleItem.Checked = autoGameCustomActionEnabled;
+                if (chkAutoGameCompMode != null) chkAutoGameCompMode.Checked = autoGameCompModeEnabled;
+
+                if (autoGameCompToggleItem != null) autoGameCompToggleItem.Checked = autoGameCompModeEnabled;
+
+                if (hyperModeMenuItem != null) hyperModeMenuItem.Checked = desktopHyperMode;
+
+                if (chkHyperMode != null) chkHyperMode.Checked = desktopHyperMode;
+
+                if (chkAutoGameHyperMode != null) chkAutoGameHyperMode.Checked = autoGameHyperModeEnabled;
+
+                if (autoGameHyperToggleItem != null) autoGameHyperToggleItem.Checked = autoGameHyperModeEnabled;
+
+                if (chkSpeedClickSlot1 != null) chkSpeedClickSlot1.Checked = desktopSpeedClickSlot1;
+
+                if (chkSpeedClickSlot2 != null) chkSpeedClickSlot2.Checked = desktopSpeedClickSlot2;
+
+                if (chkAutoGameSpeedClick != null) chkAutoGameSpeedClick.Checked = autoGameSpeedClickEnabled;
+
+                if (autoGameSpeedClickToggleItem != null) autoGameSpeedClickToggleItem.Checked = autoGameSpeedClickEnabled;
+
+                if (chkGameSpeedClickSlot1 != null) chkGameSpeedClickSlot1.Checked = gameSpeedClickSlot1;
+
+                if (chkGameSpeedClickSlot2 != null) chkGameSpeedClickSlot2.Checked = gameSpeedClickSlot2;
+
+                if (chkAutoGameLod != null) chkAutoGameLod.Checked = autoGameLodEnabled;
+
+                if (autoGameLodToggleItem != null) autoGameLodToggleItem.Checked = autoGameLodEnabled;
 
                 if (chkNotifyOsd != null) chkNotifyOsd.Checked = gameRateNotifyOsd;
 
@@ -2394,7 +2656,7 @@ var gameRateVal = key.GetValue("GameTargetPollingRate");
 
                 UpdateManageGamesButtonText();
 
-                bool anyOptEnabled = IsAnyAutoGameOptEnabledForDevice(selectedDevice);
+                bool anyOptEnabled = IsAutoGameOptExpandedForSelectedDevice();
                 if (chkAutoGameOpt != null) chkAutoGameOpt.Checked = anyOptEnabled;
                 UpdatePerformanceCardHeightForCurrentDevice();
                 UpdatePollingRateDisplayStates();
@@ -2429,28 +2691,8 @@ var gameRateVal = key.GetValue("GameTargetPollingRate");
 
         public int GetCurrentBaseClientHeight()
         {
-            var dev = selectedDevice;
-            int baseCard2H = 148;
-            if (dev != null)
-            {
-                if (dev.Category == DeviceCategory.Gamepad) baseCard2H = 168;
-                else if (dev.Category == DeviceCategory.Headset || dev.Category == DeviceCategory.Earbuds) baseCard2H = 196;
-                else if (dev.Category == DeviceCategory.Keyboard) baseCard2H = (dev.Brand == "NuPhy") ? 196 : 228;
-                else if (dev.Category == DeviceCategory.Dongle) baseCard2H = 120;
-                else if (IsSelectedDeviceSupportingAutoGameRate())
-                {
-                    baseCard2H = IsAnyAutoGameOptEnabledForDevice(dev) ? GetExpandedGameOptCardBaseHeight(dev) : 148;
-                }
-                else
-                {
-                    baseCard2H = (dev.Category == DeviceCategory.Mouse) ? 160 : 120;
-                }
-            }
-            else
-            {
-                baseCard2H = IsAnyAutoGameOptEnabledForDevice(null) ? 255 : 148;
-            }
-            return 572 + baseCard2H;
+            // OpenMouse Control 统一 880x580 宽屏工作台基准高度，切页窗口零跳动
+            return 580;
         }
 
         public float GetRecommendedDefaultScale()
@@ -2595,13 +2837,39 @@ var gameRateVal = key.GetValue("GameTargetPollingRate");
 
                         key.SetValue("RefreshInterval", userSelectedInterval);
 
-                        key.SetValue("AutoGameOptEnabled", (autoGameRateEnabled || autoGameDpiEnabled || autoGameCustomActionEnabled) ? 1 : 0);
+                        key.SetValue("AutoGameOptEnabled", (autoGameRateEnabled || autoGameDpiEnabled || autoGameCompModeEnabled || autoGameHyperModeEnabled || autoGameSpeedClickEnabled || autoGameLodEnabled) ? 1 : 0);
 
                         key.SetValue("AutoGameRateEnabled", autoGameRateEnabled ? 1 : 0);
 
                         key.SetValue("AutoGameDpiEnabled", autoGameDpiEnabled ? 1 : 0);
 
-                        key.SetValue("AutoGameCustomActionEnabled", autoGameCustomActionEnabled ? 1 : 0);
+                        key.SetValue("AutoGameCompModeEnabled", autoGameCompModeEnabled ? 1 : 0);
+
+                        key.SetValue("GameTargetCompetitiveMode", gameCompetitiveMode ? 1 : 0);
+
+                        key.SetValue("DesktopCompetitiveMode", desktopCompetitiveMode ? 1 : 0);
+
+                        key.SetValue("AutoGameHyperModeEnabled", autoGameHyperModeEnabled ? 1 : 0);
+
+                        key.SetValue("GameTargetHyperMode", gameHyperMode ? 1 : 0);
+
+                        key.SetValue("DesktopHyperMode", desktopHyperMode ? 1 : 0);
+
+                        key.SetValue("AutoGameSpeedClickEnabled", autoGameSpeedClickEnabled ? 1 : 0);
+
+                        key.SetValue("GameTargetSpeedClickSlot1", gameSpeedClickSlot1 ? 1 : 0);
+
+                        key.SetValue("GameTargetSpeedClickSlot2", gameSpeedClickSlot2 ? 1 : 0);
+
+                        key.SetValue("DesktopSpeedClickSlot1", desktopSpeedClickSlot1 ? 1 : 0);
+
+                        key.SetValue("DesktopSpeedClickSlot2", desktopSpeedClickSlot2 ? 1 : 0);
+
+                        key.SetValue("AutoGameLodEnabled", autoGameLodEnabled ? 1 : 0);
+
+                        key.SetValue("GameTargetLodTenthsMm", gameLodTenthsMm);
+
+                        key.SetValue("DesktopLodTenthsMm", desktopLodTenthsMm);
 
                         key.SetValue("GameTargetPollingRate", gamePollingRate);
 

@@ -100,6 +100,10 @@ namespace RazerBatteryTray
             refreshItem = new ToolStripMenuItem("立即刷新电量", null, (s, e) => RefreshBatteryStatus(true));
             contextMenu.Items.Add(refreshItem);
 
+            pauseCommMenuItem = new ToolStripMenuItem("暂停设备通信 (释放给网页驱动)", null, (s, e) => ToggleCommunicationPaused());
+            pauseCommMenuItem.Checked = HardwareCommandBus.IsCommunicationPaused;
+            contextMenu.Items.Add(pauseCommMenuItem);
+
             // Submenu: DPI 调节
             dpiMenu = new ToolStripMenuItem("调节 DPI 档位");
             ConfigureSubMenuDropDown(dpiMenu.DropDown);
@@ -143,6 +147,30 @@ namespace RazerBatteryTray
                 rateMenu.DropDownItems.Add(sub);
             }
             contextMenu.Items.Add(rateMenu);
+
+            // Toggle: 竞技模式 (按能力声明显隐，例如 CRDRAKO KO-ONE ≥20000FPS 静态帧率扫描)
+            competitiveModeMenuItem = new ToolStripMenuItem("竞技模式 (≥20K FPS)", null, (s, e) => {
+                var dev = ResolveTrayContextDevice();
+                bool curState = (dev != null) ? dev.CompetitiveMode : desktopCompetitiveMode;
+                SetCompetitiveModeForDevice(!curState, dev);
+            });
+            competitiveModeMenuItem.Visible = false;
+            contextMenu.Items.Add(competitiveModeMenuItem);
+
+            // Toggle: Hyper Mode (按能力声明显隐，独立于 20K 竞技模式)
+            hyperModeMenuItem = new ToolStripMenuItem("Hyper Mode", null, (s, e) => {
+                var dev = ResolveTrayContextDevice();
+                bool curState = (dev != null) ? dev.HyperMode : desktopHyperMode;
+                SetHyperModeForDevice(!curState, dev);
+            });
+            hyperModeMenuItem.Visible = false;
+            contextMenu.Items.Add(hyperModeMenuItem);
+
+            // Submenu: 静默高度 LOD (按能力声明显隐，例如 CRDRAKO KO-ONE 0.7mm / 1mm / 2mm)
+            lodMenu = new ToolStripMenuItem("静默高度 (LOD)");
+            ConfigureSubMenuDropDown(lodMenu.DropDown);
+            lodMenu.Visible = false;
+            contextMenu.Items.Add(lodMenu);
 
             // Submenu: 灯光调节（巴蛇终极版 class=0x0F 扩展矩阵协议）
             // 物理分区：左灯带4段8颗、右灯带4颗联动、滚轮、Logo
@@ -269,17 +297,41 @@ namespace RazerBatteryTray
             autoGameDpiToggleItem.Checked = autoGameDpiEnabled;
             autoGameRateMenu.DropDownItems.Add(autoGameDpiToggleItem);
 
-            autoGameCustomActionToggleItem = new ToolStripMenuItem("进游戏同步开启竞技固件", null, (s, e) => {
-                SetAutoGameCustomActionEnabled(!autoGameCustomActionEnabled);
-                autoGameCustomActionToggleItem.Checked = autoGameCustomActionEnabled;
+            autoGameCompToggleItem = new ToolStripMenuItem("启用全屏自动竞技模式", null, (s, e) => {
+                SetAutoGameCompModeEnabled(!autoGameCompModeEnabled);
+                autoGameCompToggleItem.Checked = autoGameCompModeEnabled;
             });
-            autoGameCustomActionToggleItem.Checked = autoGameCustomActionEnabled;
-            autoGameCustomActionToggleItem.Visible = false;
-            autoGameRateMenu.DropDownItems.Add(autoGameCustomActionToggleItem);
+            autoGameCompToggleItem.Checked = autoGameCompModeEnabled;
+            autoGameCompToggleItem.Visible = false;
+            autoGameRateMenu.DropDownItems.Add(autoGameCompToggleItem);
+
+            autoGameHyperToggleItem = new ToolStripMenuItem("启用全屏自动 Hyper Mode", null, (s, e) => {
+                SetAutoGameHyperModeEnabled(!autoGameHyperModeEnabled);
+                autoGameHyperToggleItem.Checked = autoGameHyperModeEnabled;
+            });
+            autoGameHyperToggleItem.Checked = autoGameHyperModeEnabled;
+            autoGameHyperToggleItem.Visible = false;
+            autoGameRateMenu.DropDownItems.Add(autoGameHyperToggleItem);
+
+            autoGameSpeedClickToggleItem = new ToolStripMenuItem("启用全屏自动 Speed Click", null, (s, e) => {
+                SetAutoGameSpeedClickEnabled(!autoGameSpeedClickEnabled);
+                autoGameSpeedClickToggleItem.Checked = autoGameSpeedClickEnabled;
+            });
+            autoGameSpeedClickToggleItem.Checked = autoGameSpeedClickEnabled;
+            autoGameSpeedClickToggleItem.Visible = false;
+            autoGameRateMenu.DropDownItems.Add(autoGameSpeedClickToggleItem);
+
+            autoGameLodToggleItem = new ToolStripMenuItem("启用全屏自动 LOD", null, (s, e) => {
+                SetAutoGameLodEnabled(!autoGameLodEnabled);
+                autoGameLodToggleItem.Checked = autoGameLodEnabled;
+            });
+            autoGameLodToggleItem.Checked = autoGameLodEnabled;
+            autoGameLodToggleItem.Visible = false;
+            autoGameRateMenu.DropDownItems.Add(autoGameLodToggleItem);
 
             autoGameRateMenu.DropDownItems.Add(new ToolStripSeparator());
 
-            gameRateSub = new ToolStripMenuItem("全屏电竞回报率");
+            gameRateSub = new ToolStripMenuItem("全屏游戏回报率");
             ConfigureSubMenuDropDown(gameRateSub.DropDown);
             for (int i = 0; i < pollingRateValues.Length; i++)
             {
@@ -354,50 +406,45 @@ namespace RazerBatteryTray
             autoGameRateMenu.DropDownItems.Add(notifySub);
             contextMenu.Items.Add(autoGameRateMenu);
 
-            Action<ToolStripMenuItem, int, string, string> bindNuphyTrayToggle = (item, fallbackIndex, defaultActionId, offSuffix) => {
-                item.CheckOnClick = false;
-                item.Click += (s, e) => {
-                    var dev = ResolveTrayContextDevice();
-                    var act = GetDeviceToggleAction(dev, fallbackIndex, defaultActionId);
-                    bool newEn = act != null ? !(act.BoolValue || act.IntValue != 0) : !item.Checked;
-                    string actId = act != null ? act.ActionId : defaultActionId;
-                    ThreadPool.QueueUserWorkItem(_ => {
-                        bool ok = HardwareCommandBus.ExecuteCustomAction(dev, actId, newEn ? 1 : 0);
-                        try
-                        {
-                            this.BeginInvoke(new Action(() => {
-                                if (ok && act != null)
-                                {
-                                    act.BoolValue = newEn;
-                                    act.IntValue = newEn ? 1 : 0;
-                                }
-                                bool curEn = act != null ? (act.BoolValue || act.IntValue != 0) : item.Checked;
-                                item.Checked = curEn;
-                                if (act != null)
-                                {
-                                    item.Text = curEn ? (act.Title + ": 已开启") : (act.Title + offSuffix);
-                                }
-                                if (contextMenu != null && contextMenu.Visible)
-                                {
-                                    contextMenu.PerformLayout();
-                                    contextMenu.Invalidate();
-                                }
-                                ApplyNuphySettingsToUI();
-                                UpdateTrayDeviceMenuItems();
-                            }));
-                        }
-                        catch { }
-                    });
-                };
-            };
-
             nuphySleepMenuItem = new ToolStripMenuItem("自动休眠: 已开启");
-            bindNuphyTrayToggle(nuphySleepMenuItem, 0, "auto_sleep", ": 已关闭 (常亮)");
+            nuphySleepMenuItem.Click += (s, e) => {
+                var dev = ResolveTrayContextDevice();
+                var act = GetDeviceToggleAction(dev, 0, "auto_sleep");
+                bool newEn = act != null ? !(act.BoolValue || act.IntValue != 0) : true;
+                string actId = act != null ? act.ActionId : "auto_sleep";
+                ThreadPool.QueueUserWorkItem(_ => {
+                    HardwareCommandBus.ExecuteCustomAction(dev, actId, newEn ? 1 : 0);
+                    try
+                    {
+                        this.BeginInvoke(new Action(() => {
+                            ApplyNuphySettingsToUI();
+                            UpdateTrayDeviceMenuItems();
+                        }));
+                    }
+                    catch { }
+                });
+            };
             nuphySleepMenuItem.Visible = false;
             contextMenu.Items.Add(nuphySleepMenuItem);
 
             nuphyWinLockMenuItem = new ToolStripMenuItem("Win键锁定: 已关闭");
-            bindNuphyTrayToggle(nuphyWinLockMenuItem, 1, "win_lock", ": 已关闭");
+            nuphyWinLockMenuItem.Click += (s, e) => {
+                var dev = ResolveTrayContextDevice();
+                var act = GetDeviceToggleAction(dev, 1, "win_lock");
+                bool newLock = act != null ? !(act.BoolValue || act.IntValue != 0) : true;
+                string actId = act != null ? act.ActionId : "win_lock";
+                ThreadPool.QueueUserWorkItem(_ => {
+                    HardwareCommandBus.ExecuteCustomAction(dev, actId, newLock ? 1 : 0);
+                    try
+                    {
+                        this.BeginInvoke(new Action(() => {
+                            ApplyNuphySettingsToUI();
+                            UpdateTrayDeviceMenuItems();
+                        }));
+                    }
+                    catch { }
+                });
+            };
             nuphyWinLockMenuItem.Visible = false;
             contextMenu.Items.Add(nuphyWinLockMenuItem);
 
@@ -413,20 +460,10 @@ namespace RazerBatteryTray
                     var sliderAct = GetDeviceSliderAction(dev, "backlight_brightness");
                     string actId = sliderAct != null ? sliderAct.ActionId : "backlight_brightness";
                     ThreadPool.QueueUserWorkItem(_ => {
-                        bool ok = HardwareCommandBus.ExecuteCustomAction(dev, actId, bVal);
+                        HardwareCommandBus.ExecuteCustomAction(dev, actId, bVal);
                         try
                         {
                             this.BeginInvoke(new Action(() => {
-                                if (ok && sliderAct != null) sliderAct.IntValue = bVal;
-                                int curVal = sliderAct != null ? sliderAct.IntValue : bVal;
-                                for (int k = 0; k < nuphyBacklightMenu.DropDownItems.Count; k++)
-                                {
-                                    var child = nuphyBacklightMenu.DropDownItems[k] as ToolStripMenuItem;
-                                    if (child != null && child.Tag is int)
-                                    {
-                                        child.Checked = ((int)child.Tag == curVal);
-                                    }
-                                }
                                 ApplyNuphySettingsToUI();
                                 UpdateTrayDeviceMenuItems();
                             }));
@@ -441,7 +478,23 @@ namespace RazerBatteryTray
             contextMenu.Items.Add(nuphyBacklightMenu);
 
             nuphySidelightMenuItem = new ToolStripMenuItem("前置灯带: 已开启");
-            bindNuphyTrayToggle(nuphySidelightMenuItem, 3, "sidelight_toggle", ": 已关闭");
+            nuphySidelightMenuItem.Click += (s, e) => {
+                var dev = ResolveTrayContextDevice();
+                var act = GetDeviceToggleAction(dev, 3, "sidelight_toggle");
+                bool newSide = act != null ? !(act.BoolValue || act.IntValue != 0) : true;
+                string actId = act != null ? act.ActionId : "sidelight_toggle";
+                ThreadPool.QueueUserWorkItem(_ => {
+                    HardwareCommandBus.ExecuteCustomAction(dev, actId, newSide ? 1 : 0);
+                    try
+                    {
+                        this.BeginInvoke(new Action(() => {
+                            ApplyNuphySettingsToUI();
+                            UpdateTrayDeviceMenuItems();
+                        }));
+                    }
+                    catch { }
+                });
+            };
             nuphySidelightMenuItem.Visible = false;
             contextMenu.Items.Add(nuphySidelightMenuItem);
 
@@ -576,8 +629,8 @@ namespace RazerBatteryTray
             aboutMenuItem = new ToolStripMenuItem("关于 FerrisPulse", null, (s, e) => OpenAboutForm());
             contextMenu.Items.Add(aboutMenuItem);
 
-            checkUpdateMenuItem = new ToolStripMenuItem("检查更新", null, (s, e) => OnTrayUpdateMenuItemClicked());
-            contextMenu.Items.Add(checkUpdateMenuItem);
+            // 已移除「检查更新」菜单项
+            checkUpdateMenuItem = null;
 
             contextMenu.Items.Add(new ToolStripSeparator());
 
@@ -628,14 +681,17 @@ namespace RazerBatteryTray
             trayIcon.DoubleClick += (s, e) => {
                 var me = e as MouseEventArgs;
                 if (me != null && me.Button != MouseButtons.Left) return;
-                lastTrayDoubleClickTick = Environment.TickCount;
-                ShowWindow();
+                int now = Environment.TickCount;
+                lastTrayDoubleClickTick = now;
+                lastTrayClickTick = now;
+                try { ShowWindow(); } catch { }
             };
 
             trayIcon.Click += (s, e) => {
                 var me = e as MouseEventArgs;
                 if (me != null && me.Button == MouseButtons.Left)
                 {
+                    if (isShowingWindow || isRecreatingHandle) return;
                     int now = Environment.TickCount;
                     // 1. 若刚刚触发过双击（在 Windows 双击时间窗内），忽略伴随的 Click 冗余事件，防止将刚弹出的窗口立即隐藏
                     int doubleClickThreshold = Math.Max(400, SystemInformation.DoubleClickTime + 100);
@@ -651,7 +707,7 @@ namespace RazerBatteryTray
                     }
                     lastTrayClickTick = now;
 
-                    ToggleWindow();
+                    try { ToggleWindow(); } catch { }
                 }
             };
         }
@@ -824,6 +880,7 @@ namespace RazerBatteryTray
 
         private void OnMultiTraySlotClicked(int slotIndex, string deviceId)
         {
+            if (isShowingWindow || isRecreatingHandle) return;
             int now = Environment.TickCount;
             int doubleClickThreshold = Math.Max(400, SystemInformation.DoubleClickTime + 100);
             if (unchecked(now - lastTrayDoubleClickTick) >= 0 && unchecked(now - lastTrayDoubleClickTick) < doubleClickThreshold)
@@ -836,28 +893,34 @@ namespace RazerBatteryTray
             }
             lastTrayClickTick = now;
 
-            var targetDev = FindActiveDeviceById(deviceId);
-            if (targetDev != null)
+            try
             {
-                bool sameSelected = this.Visible && selectedDevice != null &&
-                    string.Equals(selectedDevice.DeviceId, targetDev.DeviceId, StringComparison.OrdinalIgnoreCase);
-                if (sameSelected)
+                var targetDev = FindActiveDeviceById(deviceId);
+                if (targetDev != null)
                 {
-                    ToggleWindow();
+                    bool sameSelected = this.Visible && selectedDevice != null &&
+                        string.Equals(selectedDevice.DeviceId, targetDev.DeviceId, StringComparison.OrdinalIgnoreCase);
+                    if (sameSelected)
+                    {
+                        ToggleWindow();
+                    }
+                    else
+                    {
+                        ShowWindow(targetDev);
+                    }
+                    return;
                 }
-                else
-                {
-                    ShowWindow(targetDev);
-                }
-                return;
+                ToggleWindow();
             }
-            ToggleWindow();
+            catch { }
         }
 
         private void OnMultiTraySlotDoubleClicked(int slotIndex, string deviceId)
         {
-            lastTrayDoubleClickTick = Environment.TickCount;
-            ShowWindow(FindActiveDeviceById(deviceId));
+            int now = Environment.TickCount;
+            lastTrayDoubleClickTick = now;
+            lastTrayClickTick = now;
+            try { ShowWindow(FindActiveDeviceById(deviceId)); } catch { }
         }
 
         private void OnMultiTraySlotContextMenu(int slotIndex, string deviceId, Point pt)
@@ -867,79 +930,6 @@ namespace RazerBatteryTray
             if (contextMenu != null)
             {
                 contextMenu.Show(pt);
-            }
-        }
-
-        private void ClearDynamicCustomActionTrayItems()
-        {
-            if (dynamicCustomActionTrayItems == null || dynamicCustomActionTrayItems.Count == 0) return;
-            for (int i = 0; i < dynamicCustomActionTrayItems.Count; i++)
-            {
-                var item = dynamicCustomActionTrayItems[i];
-                if (item != null)
-                {
-                    if (contextMenu != null && contextMenu.Items.Contains(item))
-                    {
-                        contextMenu.Items.Remove(item);
-                    }
-                    item.Dispose();
-                }
-            }
-            dynamicCustomActionTrayItems.Clear();
-        }
-
-        private static bool IsLegacyNuphyTrayActionId(string actionId)
-        {
-            return string.Equals(actionId, "auto_sleep", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(actionId, "win_lock", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(actionId, "sidelight_toggle", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string FormatDynamicCustomActionText(CustomDeviceAction act, bool isOn)
-        {
-            if (act == null) return "";
-            if (!string.IsNullOrEmpty(act.ActiveText) && !string.IsNullOrEmpty(act.InactiveText))
-            {
-                return (act.Title ?? act.ActionId ?? "") + ": " + (isOn ? act.ActiveText : act.InactiveText);
-            }
-            return act.Title ?? act.ActionId ?? "";
-        }
-
-        private void RefreshDynamicCustomActionTrayItemInPlace(
-            ToolStripMenuItem item,
-            MouseBatteryInfo dev,
-            string actionId,
-            CustomDeviceAction fallbackAct,
-            bool executedOk,
-            bool targetOn)
-        {
-            if (item == null || item.IsDisposed) return;
-
-            CustomDeviceAction act = GetDeviceToggleAction(dev, actionId) ?? fallbackAct;
-            bool finalOn;
-            if (executedOk)
-            {
-                finalOn = targetOn;
-                if (act != null)
-                {
-                    act.BoolValue = finalOn;
-                    act.IntValue = finalOn ? 1 : 0;
-                }
-            }
-            else
-            {
-                finalOn = (act != null) ? (act.BoolValue || act.IntValue != 0) : item.Checked;
-            }
-
-            item.Checked = finalOn;
-            if (act != null)
-            {
-                item.Text = FormatDynamicCustomActionText(act, finalOn);
-            }
-            if (contextMenu != null && contextMenu.Visible)
-            {
-                contextMenu.PerformLayout();
-                contextMenu.Invalidate();
             }
         }
 
@@ -962,7 +952,6 @@ namespace RazerBatteryTray
                 }
             }
             dynamicDeviceMenuItems.Clear();
-            ClearDynamicCustomActionTrayItems();
 
             var primary = ResolveTrayContextDevice();
             var onlineDevices = new List<MouseBatteryInfo>();
@@ -1081,9 +1070,79 @@ namespace RazerBatteryTray
                 var drv = HardwareDriverRegistry.FindDriverForDevice(primary);
                 if (drv != null) drv.PopulateCapabilities(primary);
 
-                // 1. 鼠标专属区：DPI / 回报率 / 巴蛇终极版灯光，与 CustomActions 彻底解耦
-                if (primary.Category == DeviceCategory.Mouse)
+                bool hasCustomActions = (primary.Capabilities != null && primary.Capabilities.CustomActions != null && primary.Capabilities.CustomActions.Count > 0);
+                if (primary.Category == DeviceCategory.Keyboard || (primary.Category != DeviceCategory.Mouse && hasCustomActions))
                 {
+                    if (dpiMenu != null) dpiMenu.Visible = false;
+                    if (rateMenu != null) rateMenu.Visible = false;
+                    if (competitiveModeMenuItem != null) competitiveModeMenuItem.Visible = false;
+                    if (hyperModeMenuItem != null) hyperModeMenuItem.Visible = false;
+                    if (autoGameCompToggleItem != null) autoGameCompToggleItem.Visible = false;
+                    if (autoGameHyperToggleItem != null) autoGameHyperToggleItem.Visible = false;
+                    if (autoGameSpeedClickToggleItem != null) autoGameSpeedClickToggleItem.Visible = false;
+                    if (lodMenu != null) lodMenu.Visible = false;
+                    if (autoGameLodToggleItem != null) autoGameLodToggleItem.Visible = false;
+                    if (lightingMenu != null) lightingMenu.Visible = false;
+
+                    var actSleep = GetDeviceToggleAction(primary, 0, "auto_sleep");
+                    var actWin = GetDeviceToggleAction(primary, 1, "win_lock");
+                    var actSide = GetDeviceToggleAction(primary, 3, "sidelight_toggle");
+                    var actBright = GetDeviceSliderAction(primary, "backlight_brightness");
+
+                    if (nuphySleepMenuItem != null)
+                    {
+                        nuphySleepMenuItem.Visible = (actSleep != null);
+                        if (actSleep != null)
+                        {
+                            bool en = actSleep.BoolValue || actSleep.IntValue != 0;
+                            nuphySleepMenuItem.Text = en ? (actSleep.Title + ": 已开启") : (actSleep.Title + ": 已关闭 (常亮)");
+                        }
+                    }
+                    if (nuphyWinLockMenuItem != null)
+                    {
+                        nuphyWinLockMenuItem.Visible = (actWin != null);
+                        if (actWin != null)
+                        {
+                            bool en = actWin.BoolValue || actWin.IntValue != 0;
+                            nuphyWinLockMenuItem.Text = en ? (actWin.Title + ": 已开启") : (actWin.Title + ": 已关闭");
+                        }
+                    }
+                    if (nuphyBacklightMenu != null)
+                    {
+                        nuphyBacklightMenu.Visible = (actBright != null);
+                        if (actBright != null)
+                        {
+                            ConfigureSubMenuDropDown(nuphyBacklightMenu.DropDown);
+                            for (int k = 0; k < nuphyBacklightMenu.DropDownItems.Count; k++)
+                            {
+                                var sub = nuphyBacklightMenu.DropDownItems[k] as ToolStripMenuItem;
+                                if (sub != null && sub.Tag is int)
+                                {
+                                    sub.Checked = ((int)sub.Tag == actBright.IntValue);
+                                }
+                            }
+                        }
+                    }
+                    if (nuphySidelightMenuItem != null)
+                    {
+                        nuphySidelightMenuItem.Visible = (actSide != null);
+                        if (actSide != null)
+                        {
+                            bool en = actSide.BoolValue || actSide.IntValue != 0;
+                            nuphySidelightMenuItem.Text = en ? (actSide.Title + ": 已开启") : (actSide.Title + ": 已关闭");
+                        }
+                    }
+                    if (nuphyTraySep != null) nuphyTraySep.Visible = hasCustomActions;
+                }
+                else if (primary.Category == DeviceCategory.Mouse)
+                {
+                    // Primary is Mouse (Razer, Rapoo, etc.): Show DPI/Rate, hide NuPhy controls
+                    if (nuphySleepMenuItem != null) nuphySleepMenuItem.Visible = false;
+                    if (nuphyWinLockMenuItem != null) nuphyWinLockMenuItem.Visible = false;
+                    if (nuphyBacklightMenu != null) nuphyBacklightMenu.Visible = false;
+                    if (nuphySidelightMenuItem != null) nuphySidelightMenuItem.Visible = false;
+                    if (nuphyTraySep != null) nuphyTraySep.Visible = false;
+
                     if (dpiMenu != null)
                     {
                         dpiMenu.Visible = true;
@@ -1188,151 +1247,89 @@ namespace RazerBatteryTray
                         }
                     }
 
-                    if (autoGameCustomActionToggleItem != null)
+                    bool supportsComp = IsDeviceSupportingCompetitiveMode(primary);
+                    if (competitiveModeMenuItem != null)
                     {
-                        var syncActTray = GetGameOptSyncAction(primary);
-                        autoGameCustomActionToggleItem.Visible = (syncActTray != null);
-                        if (syncActTray != null)
+                        competitiveModeMenuItem.Visible = supportsComp;
+                        competitiveModeMenuItem.Checked = primary.CompetitiveMode;
+                    }
+                    if (autoGameCompToggleItem != null)
+                    {
+                        autoGameCompToggleItem.Visible = supportsComp;
+                        autoGameCompToggleItem.Checked = autoGameCompModeEnabled;
+                    }
+                    bool supportsHyper = IsDeviceSupportingHyperMode(primary);
+                    if (hyperModeMenuItem != null)
+                    {
+                        hyperModeMenuItem.Visible = supportsHyper;
+                        hyperModeMenuItem.Checked = primary.HyperMode;
+                    }
+                    if (autoGameHyperToggleItem != null)
+                    {
+                        autoGameHyperToggleItem.Visible = supportsHyper;
+                        autoGameHyperToggleItem.Checked = autoGameHyperModeEnabled;
+                    }
+                    bool supportsSpeed = IsDeviceSupportingSpeedClick(primary);
+                    if (autoGameSpeedClickToggleItem != null)
+                    {
+                        autoGameSpeedClickToggleItem.Visible = supportsSpeed;
+                        autoGameSpeedClickToggleItem.Checked = autoGameSpeedClickEnabled;
+                    }
+
+                    bool supportsLod = IsDeviceSupportingLod(primary);
+                    if (lodMenu != null)
+                    {
+                        lodMenu.Visible = supportsLod;
+                        if (supportsLod)
                         {
-                            autoGameCustomActionToggleItem.Text = FormatGameOptSyncLabel(syncActTray);
-                            autoGameCustomActionToggleItem.Checked = autoGameCustomActionEnabled;
+                            lodMenu.DropDownItems.Clear();
+                            ConfigureSubMenuDropDown(lodMenu.DropDown);
+                            int[] trayLods = GetSupportedLodOptionsForDevice(primary);
+                            for (int i = 0; i < trayLods.Length; i++)
+                            {
+                                int val = trayLods[i];
+                                string itemText = MouseBatteryInfo.FormatLodTenthsMm(val);
+                                var sub = new ToolStripMenuItem(itemText, null, (s, e) => {
+                                    SetLodForDevice(val, ResolveTrayContextDevice());
+                                    foreach (ToolStripItem it in lodMenu.DropDownItems)
+                                    {
+                                        var tmi = it as ToolStripMenuItem;
+                                        if (tmi != null && tmi.Tag is int)
+                                        {
+                                            tmi.Checked = ((int)tmi.Tag == val);
+                                        }
+                                    }
+                                });
+                                sub.Tag = val;
+                                sub.Checked = (val == primary.LodTenthsMm);
+                                lodMenu.DropDownItems.Add(sub);
+                            }
                         }
+                    }
+                    if (autoGameLodToggleItem != null)
+                    {
+                        autoGameLodToggleItem.Visible = supportsLod;
+                        autoGameLodToggleItem.Checked = autoGameLodEnabled;
                     }
                 }
                 else
                 {
+                    // Other device (Headset, Gamepad)
                     if (dpiMenu != null) dpiMenu.Visible = false;
                     if (rateMenu != null) rateMenu.Visible = false;
+                    if (competitiveModeMenuItem != null) competitiveModeMenuItem.Visible = false;
+                    if (hyperModeMenuItem != null) hyperModeMenuItem.Visible = false;
+                    if (autoGameCompToggleItem != null) autoGameCompToggleItem.Visible = false;
+                    if (autoGameHyperToggleItem != null) autoGameHyperToggleItem.Visible = false;
+                    if (autoGameSpeedClickToggleItem != null) autoGameSpeedClickToggleItem.Visible = false;
+                    if (lodMenu != null) lodMenu.Visible = false;
+                    if (autoGameLodToggleItem != null) autoGameLodToggleItem.Visible = false;
                     if (lightingMenu != null) lightingMenu.Visible = false;
-                    if (autoGameCustomActionToggleItem != null) autoGameCustomActionToggleItem.Visible = false;
-                }
-
-                // 2. 声明式 CustomActions 区（同时适配 NuPhy 经典控制项与任意第三方/内置 Toggle 开关）
-                var actSleep = GetDeviceToggleAction(primary, "auto_sleep");
-                var actWin = GetDeviceToggleAction(primary, "win_lock");
-                var actSide = GetDeviceToggleAction(primary, "sidelight_toggle");
-                var actBright = GetDeviceSliderAction(primary, "backlight_brightness");
-
-                bool anyNuphyVisible = false;
-                if (nuphySleepMenuItem != null)
-                {
-                    nuphySleepMenuItem.Visible = (actSleep != null);
-                    if (actSleep != null)
-                    {
-                        anyNuphyVisible = true;
-                        bool en = actSleep.BoolValue || actSleep.IntValue != 0;
-                        nuphySleepMenuItem.CheckOnClick = false;
-                        nuphySleepMenuItem.Checked = en;
-                        nuphySleepMenuItem.Text = en ? (actSleep.Title + ": 已开启") : (actSleep.Title + ": 已关闭 (常亮)");
-                    }
-                }
-                if (nuphyWinLockMenuItem != null)
-                {
-                    nuphyWinLockMenuItem.Visible = (actWin != null);
-                    if (actWin != null)
-                    {
-                        anyNuphyVisible = true;
-                        bool en = actWin.BoolValue || actWin.IntValue != 0;
-                        nuphyWinLockMenuItem.CheckOnClick = false;
-                        nuphyWinLockMenuItem.Checked = en;
-                        nuphyWinLockMenuItem.Text = en ? (actWin.Title + ": 已开启") : (actWin.Title + ": 已关闭");
-                    }
-                }
-                if (nuphyBacklightMenu != null)
-                {
-                    nuphyBacklightMenu.Visible = (actBright != null);
-                    if (actBright != null)
-                    {
-                        anyNuphyVisible = true;
-                        ConfigureSubMenuDropDown(nuphyBacklightMenu.DropDown);
-                        for (int k = 0; k < nuphyBacklightMenu.DropDownItems.Count; k++)
-                        {
-                            var sub = nuphyBacklightMenu.DropDownItems[k] as ToolStripMenuItem;
-                            if (sub != null && sub.Tag is int)
-                            {
-                                sub.Checked = ((int)sub.Tag == actBright.IntValue);
-                            }
-                        }
-                    }
-                }
-                if (nuphySidelightMenuItem != null)
-                {
-                    nuphySidelightMenuItem.Visible = (actSide != null);
-                    if (actSide != null)
-                    {
-                        anyNuphyVisible = true;
-                        bool en = actSide.BoolValue || actSide.IntValue != 0;
-                        nuphySidelightMenuItem.CheckOnClick = false;
-                        nuphySidelightMenuItem.Checked = en;
-                        nuphySidelightMenuItem.Text = en ? (actSide.Title + ": 已开启") : (actSide.Title + ": 已关闭");
-                    }
-                }
-
-                if (primary.Capabilities != null && primary.Capabilities.CustomActions != null)
-                {
-                    int sepIdx = (nuphyTraySep != null) ? contextMenu.Items.IndexOf(nuphyTraySep) : -1;
-                    int customInsertIdx = (sepIdx >= 0) ? sepIdx : contextMenu.Items.Count;
-                    for (int i = 0; i < primary.Capabilities.CustomActions.Count; i++)
-                    {
-                        var act = primary.Capabilities.CustomActions[i];
-                        if (act == null || !act.ShowInTrayMenu || act.ActionType != CustomActionType.Toggle) continue;
-                        if (string.IsNullOrEmpty(act.ActionId) || IsLegacyNuphyTrayActionId(act.ActionId)) continue;
-
-                        bool isOn = act.BoolValue || act.IntValue != 0;
-                        string itemText = FormatDynamicCustomActionText(act, isOn);
-
-                        var dynItem = new ToolStripMenuItem(itemText);
-                        dynItem.CheckOnClick = false;
-                        dynItem.Checked = isOn;
-                        dynItem.Tag = act.ActionId;
-
-                        string capturedActionId = act.ActionId;
-                        CustomDeviceAction capturedAct = act;
-                        bool inFlight = false;
-                        dynItem.Click += (s, e) => {
-                            if (inFlight) return;
-                            var dev = ResolveTrayContextDevice();
-                            if (dev == null) return;
-                            var clickedItem = s as ToolStripMenuItem ?? dynItem;
-                            var curAct = GetDeviceToggleAction(dev, capturedActionId) ?? capturedAct;
-                            bool currentOn = (curAct != null)
-                                ? (curAct.BoolValue || curAct.IntValue != 0)
-                                : clickedItem.Checked;
-                            bool nextOn = !currentOn;
-                            inFlight = true;
-                            ThreadPool.QueueUserWorkItem(_ => {
-                                bool ok = false;
-                                try
-                                {
-                                    ok = HardwareCommandBus.ExecuteCustomAction(dev, capturedActionId, nextOn ? 1 : 0);
-                                }
-                                finally
-                                {
-                                    try
-                                    {
-                                        this.BeginInvoke(new Action(() => {
-                                            inFlight = false;
-                                            RefreshDynamicCustomActionTrayItemInPlace(clickedItem, dev, capturedActionId, curAct, ok, nextOn);
-                                            UpdateTrayDeviceMenuItems();
-                                        }));
-                                    }
-                                    catch
-                                    {
-                                        inFlight = false;
-                                    }
-                                }
-                            });
-                        };
-
-                        contextMenu.Items.Insert(customInsertIdx, dynItem);
-                        customInsertIdx++;
-                        dynamicCustomActionTrayItems.Add(dynItem);
-                    }
-                }
-
-                if (nuphyTraySep != null)
-                {
-                    nuphyTraySep.Visible = (anyNuphyVisible || dynamicCustomActionTrayItems.Count > 0);
+                    if (nuphySleepMenuItem != null) nuphySleepMenuItem.Visible = false;
+                    if (nuphyWinLockMenuItem != null) nuphyWinLockMenuItem.Visible = false;
+                    if (nuphyBacklightMenu != null) nuphyBacklightMenu.Visible = false;
+                    if (nuphySidelightMenuItem != null) nuphySidelightMenuItem.Visible = false;
+                    if (nuphyTraySep != null) nuphyTraySep.Visible = false;
                 }
             }
             else
@@ -1340,8 +1337,14 @@ namespace RazerBatteryTray
                 // No connected primary device
                 if (dpiMenu != null) dpiMenu.Visible = false;
                 if (rateMenu != null) rateMenu.Visible = false;
+                if (competitiveModeMenuItem != null) competitiveModeMenuItem.Visible = false;
+                if (hyperModeMenuItem != null) hyperModeMenuItem.Visible = false;
+                if (autoGameCompToggleItem != null) autoGameCompToggleItem.Visible = false;
+                if (autoGameHyperToggleItem != null) autoGameHyperToggleItem.Visible = false;
+                if (autoGameSpeedClickToggleItem != null) autoGameSpeedClickToggleItem.Visible = false;
+                if (lodMenu != null) lodMenu.Visible = false;
+                if (autoGameLodToggleItem != null) autoGameLodToggleItem.Visible = false;
                 if (lightingMenu != null) lightingMenu.Visible = false;
-                if (autoGameCustomActionToggleItem != null) autoGameCustomActionToggleItem.Visible = false;
                 if (nuphySleepMenuItem != null) nuphySleepMenuItem.Visible = false;
                 if (nuphyWinLockMenuItem != null) nuphyWinLockMenuItem.Visible = false;
                 if (nuphyBacklightMenu != null) nuphyBacklightMenu.Visible = false;

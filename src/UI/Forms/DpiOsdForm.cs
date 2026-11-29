@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // 模块名称: DpiOsdForm.cs
 // 所属区域: UI/Forms (业务对话框层)
 // 核心职责:
@@ -45,7 +45,7 @@ namespace RazerBatteryTray
         private bool isOptEnteringGame = true;
 
         private int currentRate = 1000;
-        private string currentRateTitle = "电竞回报率";
+        private string currentRateTitle = "回报率";
         private System.Windows.Forms.Timer displayTimer;
         private System.Windows.Forms.Timer fadeTimer;
         private string currentBrand = "Razer";
@@ -103,7 +103,7 @@ namespace RazerBatteryTray
         {
             try
             {
-                using (GraphicsPath path = RoundedCard.GetRoundRectF(new RectangleF(0, 0, w, h), 8f * dpiScale))
+                using (GraphicsPath path = RoundedCard.GetRoundRectF(new RectangleF(0, 0, w, h), 10f * dpiScale))
                 {
                     Region oldRgn = this.Region;
                     this.Region = new Region(path);
@@ -133,7 +133,7 @@ namespace RazerBatteryTray
             this.ShowInTaskbar = false;
             // Note: Do NOT set this.TopMost = true; WinForms TopMost setter calls SetWindowPos without SWP_NOACTIVATE!
             this.StartPosition = FormStartPosition.Manual;
-            this.BackColor = Color.FromArgb(17, 19, 25);
+            this.BackColor = UiTheme.Surface;
             this.DoubleBuffered = true;
             this.Size = new Size((int)(160 * dpiScale), (int)(58 * dpiScale));
             UpdateOsdRegion(this.Width, this.Height);
@@ -200,9 +200,11 @@ namespace RazerBatteryTray
 
             displayTimer.Stop();
             fadeTimer.Stop();
+            this.BackColor = UiTheme.Surface;
             this.Opacity = 1.0;
 
             bool isRapoo = (this.currentBrand == "Rapoo");
+            bool showStageTrack = !isRapoo && (this.totalStages > 1);
             bool isXyDiff = (this.currentDpiY > 0 && this.currentDpiY != this.currentDpi);
 
             int targetW;
@@ -210,21 +212,21 @@ namespace RazerBatteryTray
             if (osdStyle == 0)
             {
                 targetW = isXyDiff ? 200 : 160;
-                targetH = isRapoo ? 50 : 58;
+                targetH = showStageTrack ? 58 : 52;
             }
             else if (osdStyle == 1)
             {
                 int maxD = Math.Max(dpiX, this.currentDpiY);
-                int baseW = isRapoo ? ((maxD >= 10000) ? 152 : 140) : ((maxD >= 10000) ? 192 : 184);
+                int baseW = !showStageTrack ? ((maxD >= 10000) ? 156 : 144) : ((maxD >= 10000) ? 192 : 184);
                 targetW = isXyDiff ? (baseW + 36) : baseW;
-                targetH = isRapoo ? 52 : 62;
+                targetH = showStageTrack ? 62 : 54;
             }
             else
             {
                 int maxD = Math.Max(dpiX, this.currentDpiY);
-                int baseW = isRapoo ? ((maxD >= 10000) ? 152 : 140) : ((maxD >= 10000) ? 178 : 170);
+                int baseW = !showStageTrack ? ((maxD >= 10000) ? 156 : 144) : ((maxD >= 10000) ? 178 : 170);
                 targetW = isXyDiff ? (baseW + 36) : baseW;
-                targetH = isRapoo ? 52 : 62;
+                targetH = showStageTrack ? 62 : 54;
             }
 
             int scaledW = (int)(targetW * dpiScale);
@@ -258,11 +260,12 @@ namespace RazerBatteryTray
             this.isRateMode = true;
             this.isDualOptimizationMode = false;
             this.currentRate = hz;
-            this.currentRateTitle = !string.IsNullOrEmpty(modeTitle) ? modeTitle : "电竞回报率";
+            this.currentRateTitle = !string.IsNullOrEmpty(modeTitle) ? modeTitle.Replace("电竞", "游戏") : "回报率";
             this.currentBrand = !string.IsNullOrEmpty(brand) ? brand : "Razer";
 
             displayTimer.Stop();
             fadeTimer.Stop();
+            this.BackColor = UiTheme.Surface;
             this.Opacity = 1.0;
 
             int targetW = 186;
@@ -306,6 +309,7 @@ namespace RazerBatteryTray
 
                 displayTimer.Stop();
                 fadeTimer.Stop();
+                this.BackColor = UiTheme.Surface;
                 this.Opacity = 1.0;
 
                 int targetW = 248;
@@ -336,7 +340,7 @@ namespace RazerBatteryTray
             }
             else if (showRate)
             {
-                ShowRate(hz, isEnteringGame ? "电竞回报率" : "常规回报率", brand);
+                ShowRate(hz, isEnteringGame ? "游戏回报率" : "常规回报率", brand);
             }
         }
 
@@ -347,19 +351,27 @@ namespace RazerBatteryTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-            // 1. Common Card Background & Subtle Dark Edge
+            // 1. Unified OpenMouse Control Card Surface & Crisp Border (Mono / OLED / Light)
             RectangleF rect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
-            using (GraphicsPath path = RoundedCard.GetRoundRectF(rect, 8f * dpiScale))
+            using (GraphicsPath path = RoundedCard.GetRoundRectF(rect, 10f * dpiScale))
             {
-                using (SolidBrush bgBrush = new SolidBrush(Color.FromArgb(17, 19, 25)))
+                using (SolidBrush bgBrush = new SolidBrush(UiTheme.Surface))
                 {
                     g.FillPath(bgBrush, path);
                 }
-                using (Pen borderPen = new Pen(Color.FromArgb(42, 47, 60), 1.0f))
+                using (Pen borderPen = new Pen(UiTheme.BorderStrong, 1.0f))
                 {
                     g.DrawPath(borderPen, path);
                 }
             }
+
+            Color primaryTextCol = UiTheme.Text;
+            Color titleCol = UiTheme.Faint;
+            Color subTitleCol = UiTheme.Muted;
+            Color accentCol = UiTheme.Primary;
+            Color unitCol = UiTheme.IsLightMode ? UiTheme.Primary : UiTheme.Muted;
+            Color trackOffCol = UiTheme.BorderStrong;
+            Color trackMidCol = UiTheme.Faint;
 
             using (FontFamily ffYaHei = new FontFamily("Microsoft YaHei UI"))
             using (FontFamily ffSegoe = new FontFamily("Segoe UI"))
@@ -368,17 +380,17 @@ namespace RazerBatteryTray
                 bool isRapoo = (currentBrand == "Rapoo");
                 bool isValkyrie = (currentBrand == "Valkyrie");
                 bool isLogitech = (currentBrand == "Logitech" || currentBrand == "罗技");
-                Color brandAccent = isRapoo ? Color.FromArgb(0, 210, 255) : (isValkyrie ? Color.FromArgb(255, 64, 129) : (isLogitech ? Color.FromArgb(0, 180, 255) : Color.FromArgb(0, 230, 118)));
+                bool showStageTrack = !isRapoo && (totalStages > 1);
                 string titleText = isRapoo ? "雷柏 DPI" : (isValkyrie ? "瓦尔基里 DPI" : (isLogitech ? "罗技 DPI" : "鼠标 DPI"));
 
                 if (isDualOptimizationMode)
                 {
-                    Color accent = isOptEnteringGame ? Color.FromArgb(0, 230, 140) : Color.FromArgb(0, 180, 255);
-                    string optTitle = isOptEnteringGame ? "全屏电竞性能优化" : "常规桌面状态恢复";
+                    Color statusDotCol = isOptEnteringGame ? UiTheme.Ok : UiTheme.Faint;
+                    string optTitle = isOptEnteringGame ? "游戏配置已启用" : "已恢复桌面默认";
 
-                    // 1. Top Title (Styled referencing standalone polling rate OSD)
+                    // 1. Top Title
                     float topY = 7.5f * dpiScale;
-                    float titleSize = 9.2f * dpiScale;
+                    float titleSize = 9.0f * dpiScale;
                     using (GraphicsPath titlePath = new GraphicsPath())
                     {
                         titlePath.AddString(optTitle, ffYaHei, (int)FontStyle.Bold, titleSize, PointF.Empty, sf);
@@ -389,22 +401,21 @@ namespace RazerBatteryTray
                             mTitle.Translate(startX - titleBounds.Left, topY - titleBounds.Top);
                             titlePath.Transform(mTitle);
                         }
-                        using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(195, 205, 225)))
+                        using (SolidBrush titleBrush = new SolidBrush(subTitleCol))
                             g.FillPath(titleBrush, titlePath);
                     }
 
-                    // 2. Middle Row: Left DPI | Right Polling Rate (Expanded Typography)
+                    // 2. Middle Row: Left DPI | Right Polling Rate
                     float midY = 23f * dpiScale;
                     float midH = 26f * dpiScale;
                     float halfW = Width / 2f;
 
-                    // Divider line in center
-                    using (Pen pDiv = new Pen(Color.FromArgb(42, 50, 68), 1f))
+                    using (Pen pDiv = new Pen(UiTheme.Border, 1f))
                     {
                         g.DrawLine(pDiv, halfW, midY + 2f * dpiScale, halfW, midY + midH - 2f * dpiScale);
                     }
 
-                    // Left: DPI (Large, high-readability values)
+                    // Left: DPI
                     bool isXy = (currentDpiY > 0 && currentDpiY != currentDpi);
                     string dpiStr = isXy ? string.Format("{0}×{1}", currentDpi, currentDpiY) : currentDpi.ToString();
                     float dpiValSize = (isXy ? 13.5f : 18.5f) * dpiScale;
@@ -427,7 +438,7 @@ namespace RazerBatteryTray
                             m.Translate(leftStartX - dBounds.Left, numY - dBounds.Top);
                             dPath.Transform(m);
                         }
-                        using (SolidBrush wb = new SolidBrush(Color.FromArgb(248, 250, 255))) g.FillPath(wb, dPath);
+                        using (SolidBrush wb = new SolidBrush(primaryTextCol)) g.FillPath(wb, dPath);
 
                         float unitY = numY + dBounds.Height - uBounds.Height - 1.2f * dpiScale;
                         using (Matrix m = new Matrix())
@@ -435,10 +446,10 @@ namespace RazerBatteryTray
                             m.Translate(leftStartX + dBounds.Width + 3.5f * dpiScale - uBounds.Left, unitY - uBounds.Top);
                             uPath.Transform(m);
                         }
-                        using (SolidBrush ab = new SolidBrush(accent)) g.FillPath(ab, uPath);
+                        using (SolidBrush ab = new SolidBrush(unitCol)) g.FillPath(ab, uPath);
                     }
 
-                    // Right: Polling Rate (Large, matching left DPI size)
+                    // Right: Polling Rate
                     string rateStr = currentRate.ToString();
                     float rateValSize = 18.5f * dpiScale;
                     float rateUnitSize = 8.5f * dpiScale;
@@ -460,7 +471,7 @@ namespace RazerBatteryTray
                             m.Translate(rightStartX - rBounds.Left, numY - rBounds.Top);
                             rPath.Transform(m);
                         }
-                        using (SolidBrush wb = new SolidBrush(Color.FromArgb(248, 250, 255))) g.FillPath(wb, rPath);
+                        using (SolidBrush wb = new SolidBrush(primaryTextCol)) g.FillPath(wb, rPath);
 
                         float unitY = numY + rBounds.Height - ruBounds.Height - 1.2f * dpiScale;
                         using (Matrix m = new Matrix())
@@ -468,21 +479,20 @@ namespace RazerBatteryTray
                             m.Translate(rightStartX + rBounds.Width + 3.5f * dpiScale - ruBounds.Left, unitY - ruBounds.Top);
                             ruPath.Transform(m);
                         }
-                        Color rateUnitColor = isOptEnteringGame ? Color.FromArgb(255, 68, 79) : accent;
-                        using (SolidBrush ab = new SolidBrush(rateUnitColor)) g.FillPath(ab, ruPath);
+                        using (SolidBrush ab = new SolidBrush(unitCol)) g.FillPath(ab, ruPath);
                     }
 
-                    // 3. Bottom Tactical Subtitle Badge ("极速超低延迟已激活" / "桌面节能平稳模式")
-                    string sub = isOptEnteringGame ? "极速超低延迟已激活" : "桌面节能平稳模式";
-                    float subSize = 7.5f * dpiScale;
+                    // 3. Bottom Minimal Status Pill
+                    string sub = isOptEnteringGame ? "已切换至游戏档位" : "已恢复常规桌面档位";
+                    float subSize = 7.4f * dpiScale;
                     using (GraphicsPath sPath = new GraphicsPath())
                     {
-                        sPath.AddString(sub, ffYaHei, (int)FontStyle.Bold, subSize, PointF.Empty, sf);
+                        sPath.AddString(sub, ffYaHei, (int)FontStyle.Regular, subSize, PointF.Empty, sf);
                         RectangleF sBounds = sPath.GetBounds();
 
                         float pillPadX = 7f * dpiScale;
-                        float pillPadY = 2f * dpiScale;
-                        float bDotD = 3.5f * dpiScale;
+                        float pillPadY = 2.2f * dpiScale;
+                        float bDotD = 4f * dpiScale;
                         float bDotGap = 4.5f * dpiScale;
                         float pillW = bDotD + bDotGap + sBounds.Width + pillPadX * 2f;
                         float pillH = sBounds.Height + pillPadY * 2f;
@@ -490,13 +500,13 @@ namespace RazerBatteryTray
                         float pillY = 51.5f * dpiScale;
 
                         RectangleF pillRect = new RectangleF(pillX, pillY, pillW, pillH);
-                        using (GraphicsPath pillPath = RoundedCard.GetRoundRectF(pillRect, 3f * dpiScale))
+                        using (GraphicsPath pillPath = RoundedCard.GetRoundRectF(pillRect, 4f * dpiScale))
                         {
-                            using (SolidBrush pillBgBrush = new SolidBrush(Color.FromArgb(25, 30, 42)))
+                            using (SolidBrush pillBgBrush = new SolidBrush(UiTheme.Surface2))
                             {
                                 g.FillPath(pillBgBrush, pillPath);
                             }
-                            using (Pen pillPen = new Pen(Color.FromArgb(48, 56, 74), 1f))
+                            using (Pen pillPen = new Pen(UiTheme.Border, 1f))
                             {
                                 g.DrawPath(pillPen, pillPath);
                             }
@@ -504,7 +514,7 @@ namespace RazerBatteryTray
 
                         float dotX = pillX + pillPadX;
                         float dotY = pillY + (pillH - bDotD) / 2f;
-                        using (SolidBrush dotBrush = new SolidBrush(accent))
+                        using (SolidBrush dotBrush = new SolidBrush(statusDotCol))
                         {
                             g.FillEllipse(dotBrush, dotX, dotY, bDotD, bDotD);
                         }
@@ -514,7 +524,7 @@ namespace RazerBatteryTray
                             mSub.Translate(dotX + bDotD + bDotGap - sBounds.Left, pillY + pillPadY - sBounds.Top);
                             sPath.Transform(mSub);
                         }
-                        using (SolidBrush sb = new SolidBrush(Color.FromArgb(170, 185, 205)))
+                        using (SolidBrush sb = new SolidBrush(subTitleCol))
                         {
                             g.FillPath(sb, sPath);
                         }
@@ -524,37 +534,28 @@ namespace RazerBatteryTray
 
                 if (isRateMode)
                 {
-                    bool isGaming = currentRateTitle.Contains("电竞");
-                    Color rateAccent = isGaming ? Color.FromArgb(255, 59, 71) : Color.FromArgb(0, 230, 118);
-
+                    bool isGaming = currentRateTitle.Contains("游戏") || currentRateTitle.Contains("电竞");
+                    Color statusDotCol = isGaming ? UiTheme.Ok : UiTheme.Faint;
 
                     float topY = 7.5f * dpiScale;
-                    float titleSize = 9.2f * dpiScale;
+                    float titleSize = 9.0f * dpiScale;
                     using (GraphicsPath titlePath = new GraphicsPath())
                     {
                         titlePath.AddString(currentRateTitle, ffYaHei, (int)FontStyle.Bold, titleSize, PointF.Empty, sf);
                         RectangleF titleBounds = titlePath.GetBounds();
-
-
-
                         float textStartX = (Width - titleBounds.Width) / 2f;
-
-
-
-
-
 
                         using (Matrix mTitle = new Matrix())
                         {
                             mTitle.Translate(textStartX - titleBounds.Left, topY - titleBounds.Top);
                             titlePath.Transform(mTitle);
                         }
-                        using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(195, 205, 225)))
+                        using (SolidBrush titleBrush = new SolidBrush(subTitleCol))
                             g.FillPath(titleBrush, titlePath);
                     }
 
                     float numFontSize = 20.5f * dpiScale;
-                    float unitFontSize = 10f * dpiScale;
+                    float unitFontSize = 9.5f * dpiScale;
                     using (GraphicsPath numPath = new GraphicsPath())
                     using (GraphicsPath unitPath = new GraphicsPath())
                     {
@@ -566,8 +567,8 @@ namespace RazerBatteryTray
                         RectangleF unitBounds = unitPath.GetBounds();
 
                         float valGap = 4f * dpiScale;
-
-                        float valStartX = (Width - numBounds.Width) / 2f;
+                        float totalValW = numBounds.Width + valGap + unitBounds.Width;
+                        float valStartX = (Width - totalValW) / 2f;
 
                         float targetNumTop = 23.5f * dpiScale;
                         using (Matrix mNum = new Matrix())
@@ -575,7 +576,7 @@ namespace RazerBatteryTray
                             mNum.Translate(valStartX - numBounds.Left, targetNumTop - numBounds.Top);
                             numPath.Transform(mNum);
                         }
-                        using (SolidBrush whiteBrush = new SolidBrush(Color.FromArgb(248, 250, 255)))
+                        using (SolidBrush whiteBrush = new SolidBrush(primaryTextCol))
                             g.FillPath(whiteBrush, numPath);
 
                         float targetUnitTop = targetNumTop + numBounds.Height - unitBounds.Height;
@@ -584,12 +585,12 @@ namespace RazerBatteryTray
                             mUnit.Translate(valStartX + numBounds.Width + valGap - unitBounds.Left, targetUnitTop - unitBounds.Top);
                             unitPath.Transform(mUnit);
                         }
-                        using (SolidBrush accentBrush = new SolidBrush(rateAccent))
+                        using (SolidBrush accentBrush = new SolidBrush(unitCol))
                             g.FillPath(accentBrush, unitPath);
                     }
-                    // 3. Bottom Tactical Subtitle Badge ("HYPER-POLLING SPEED" / "ENERGY SAVING MODE")
-                    string subText = isGaming ? "HYPER-POLLING SPEED" : "ENERGY SAVING MODE";
-                    float subFontSize = 7.2f * dpiScale;
+
+                    string subText = isGaming ? "HIGH POLLING" : "STANDARD MODE";
+                    float subFontSize = 7.0f * dpiScale;
                     using (GraphicsPath subPath = new GraphicsPath())
                     {
                         subPath.AddString(subText, ffSegoe, (int)FontStyle.Bold, subFontSize, PointF.Empty, sf);
@@ -597,7 +598,7 @@ namespace RazerBatteryTray
 
                         float pillPadX = 7f * dpiScale;
                         float pillPadY = 2.2f * dpiScale;
-                        float bDotD = 3.5f * dpiScale;
+                        float bDotD = 3.8f * dpiScale;
                         float bDotGap = 4.5f * dpiScale;
                         float pillW = bDotD + bDotGap + subBounds.Width + pillPadX * 2f;
                         float pillH = subBounds.Height + pillPadY * 2f;
@@ -605,13 +606,13 @@ namespace RazerBatteryTray
                         float pillY = 48.5f * dpiScale;
 
                         RectangleF pillRect = new RectangleF(pillX, pillY, pillW, pillH);
-                        using (GraphicsPath pillPath = RoundedCard.GetRoundRectF(pillRect, 3f * dpiScale))
+                        using (GraphicsPath pillPath = RoundedCard.GetRoundRectF(pillRect, 4f * dpiScale))
                         {
-                            using (SolidBrush pillBgBrush = new SolidBrush(Color.FromArgb(25, 30, 42)))
+                            using (SolidBrush pillBgBrush = new SolidBrush(UiTheme.Surface2))
                             {
                                 g.FillPath(pillBgBrush, pillPath);
                             }
-                            using (Pen pillPen = new Pen(Color.FromArgb(48, 56, 74), 1f))
+                            using (Pen pillPen = new Pen(UiTheme.Border, 1f))
                             {
                                 g.DrawPath(pillPen, pillPath);
                             }
@@ -619,7 +620,7 @@ namespace RazerBatteryTray
 
                         float dotX = pillX + pillPadX;
                         float dotY = pillY + (pillH - bDotD) / 2f;
-                        using (SolidBrush dotBrush = new SolidBrush(rateAccent))
+                        using (SolidBrush dotBrush = new SolidBrush(statusDotCol))
                         {
                             g.FillEllipse(dotBrush, dotX, dotY, bDotD, bDotD);
                         }
@@ -629,7 +630,7 @@ namespace RazerBatteryTray
                             mSub.Translate(dotX + bDotD + bDotGap - subBounds.Left, pillY + pillPadY - subBounds.Top);
                             subPath.Transform(mSub);
                         }
-                        using (SolidBrush subBrush = new SolidBrush(Color.FromArgb(170, 185, 205)))
+                        using (SolidBrush subBrush = new SolidBrush(subTitleCol))
                         {
                             g.FillPath(subBrush, subPath);
                         }
@@ -639,10 +640,9 @@ namespace RazerBatteryTray
 
                 if (osdStyle == 0)
                 {
-                    // ================= STYLE 0: 居中电竞胶囊 (Ultra-Compact, Symmetrical HUD) =================
-                    // 1. Top Title (Centered Dot + Title)
-                    float topY = (isRapoo ? 6.5f : 7f) * dpiScale;
-                    float titleSize = (isRapoo ? 9.2f : 10f) * dpiScale;
+                    // ================= STYLE 0: 居中极简胶囊 =================
+                    float topY = (showStageTrack ? 7f : 7.5f) * dpiScale;
+                    float titleSize = 9.2f * dpiScale;
                     using (GraphicsPath titlePath = new GraphicsPath())
                     {
                         titlePath.AddString(titleText, ffYaHei, (int)FontStyle.Regular, titleSize, PointF.Empty, sf);
@@ -654,7 +654,7 @@ namespace RazerBatteryTray
                         float topStartX = (Width - topContentW) / 2f;
 
                         float dotY = topY + (titleBounds.Height - dotD) / 2f;
-                        using (SolidBrush dotBrush = new SolidBrush(brandAccent))
+                        using (SolidBrush dotBrush = new SolidBrush(accentCol))
                             g.FillEllipse(dotBrush, topStartX, dotY, dotD, dotD);
 
                         using (Matrix mTitle = new Matrix())
@@ -662,16 +662,15 @@ namespace RazerBatteryTray
                             mTitle.Translate(topStartX + dotD + dotGap - titleBounds.Left, topY - titleBounds.Top);
                             titlePath.Transform(mTitle);
                         }
-                        using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(145, 155, 175)))
+                        using (SolidBrush titleBrush = new SolidBrush(titleCol))
                             g.FillPath(titleBrush, titlePath);
 
-                        // 3. Bottom Capsules (Row 3) - Only for Razer (preserve 5 stages)
                         float segY = Height;
-                        if (!isRapoo)
+                        if (showStageTrack)
                         {
-                            int segCount = totalStages > 0 ? totalStages : 5;
+                            int segCount = totalStages;
                             float segW = 19f * dpiScale;
-                            float segH = 3.5f * dpiScale;
+                            float segH = 3.2f * dpiScale;
                             float segGap = 4f * dpiScale;
                             float totalSegW = segCount * segW + (segCount - 1) * segGap;
                             float segStartX = (Width - totalSegW) / 2f;
@@ -681,20 +680,19 @@ namespace RazerBatteryTray
                             for (int i = 1; i <= segCount; i++)
                             {
                                 RectangleF segRect = new RectangleF(segStartX + (i - 1) * (segW + segGap), segY, segW, segH);
-                                using (GraphicsPath sp = RoundedCard.GetRoundRectF(segRect, 1.75f * dpiScale))
+                                using (GraphicsPath sp = RoundedCard.GetRoundRectF(segRect, 1.6f * dpiScale))
                                 {
-                                    Color c = (i == currentStage) ? brandAccent : Color.FromArgb(36, 40, 52);
+                                    Color c = (i == currentStage) ? accentCol : trackOffCol;
                                     using (SolidBrush b = new SolidBrush(c))
                                         g.FillPath(b, sp);
                                 }
                             }
                         }
 
-                        // 2. Middle Value ("3000" or "1600 × 1200" + "DPI") - Perfectly Centered & Exact Baseline Aligned
                         bool isXyDiff = (currentDpiY > 0 && currentDpiY != currentDpi);
                         string numStr = isXyDiff ? string.Format("{0} × {1}", currentDpi, currentDpiY) : currentDpi.ToString();
                         float numFontSize = (isXyDiff ? 15.5f : 20f) * dpiScale;
-                        float unitFontSize = (isXyDiff ? 9f : 10f) * dpiScale;
+                        float unitFontSize = (isXyDiff ? 9f : 9.5f) * dpiScale;
 
                         using (GraphicsPath numPath = new GraphicsPath())
                         using (GraphicsPath unitPath = new GraphicsPath())
@@ -710,7 +708,7 @@ namespace RazerBatteryTray
                             float valStartX = (Width - totalValW) / 2f;
 
                             float midZoneTop = topY + titleBounds.Height;
-                            float midZoneBottom = isRapoo ? (Height - 5f * dpiScale) : segY;
+                            float midZoneBottom = showStageTrack ? segY : (Height - 6f * dpiScale);
                             float midZoneH = midZoneBottom - midZoneTop;
                             float targetNumTop = midZoneTop + (midZoneH - numBounds.Height) / 2f;
                             float targetBaseline = targetNumTop + numBounds.Height;
@@ -720,7 +718,7 @@ namespace RazerBatteryTray
                                 mNum.Translate(valStartX - numBounds.Left, targetNumTop - numBounds.Top);
                                 numPath.Transform(mNum);
                             }
-                            using (SolidBrush whiteBrush = new SolidBrush(Color.FromArgb(248, 250, 255)))
+                            using (SolidBrush whiteBrush = new SolidBrush(primaryTextCol))
                                 g.FillPath(whiteBrush, numPath);
 
                             float targetUnitTop = targetBaseline - unitBounds.Height;
@@ -729,18 +727,18 @@ namespace RazerBatteryTray
                                 mUnit.Translate(valStartX + numBounds.Width + valGap - unitBounds.Left, targetUnitTop - unitBounds.Top);
                                 unitPath.Transform(mUnit);
                             }
-                            using (SolidBrush accentBrush = new SolidBrush(brandAccent))
+                            using (SolidBrush accentBrush = new SolidBrush(unitCol))
                                 g.FillPath(accentBrush, unitPath);
                         }
                     }
                 }
                 else if (osdStyle == 1)
                 {
-                    // ================= STYLE 1: 右侧阶梯能量计 (Faithful & Optical Left Aligned) =================
+                    // ================= STYLE 1: 右侧阶梯能量计 =================
                     float padLeft = 14f * dpiScale;
                     float padRight = 14f * dpiScale;
 
-                    float titleFontSize = 9.5f * dpiScale;
+                    float titleFontSize = 9.2f * dpiScale;
                     using (GraphicsPath titlePath = new GraphicsPath())
                     {
                         titlePath.AddString(titleText, ffYaHei, (int)FontStyle.Regular, titleFontSize, PointF.Empty, sf);
@@ -752,7 +750,7 @@ namespace RazerBatteryTray
                         float numFontSize = isXyDiff
                             ? ((maxD >= 10000) ? 14.5f : 16.0f) * dpiScale
                             : ((currentDpi >= 10000 ? 19.5f : 21.5f) * dpiScale);
-                        float unitFontSize = (isXyDiff ? 9f : 10f) * dpiScale;
+                        float unitFontSize = (isXyDiff ? 9f : 9.5f) * dpiScale;
 
                         using (GraphicsPath numPath = new GraphicsPath())
                         using (GraphicsPath unitPath = new GraphicsPath())
@@ -767,14 +765,13 @@ namespace RazerBatteryTray
                             float totalLeftBlockH = titleBounds.Height + rowGap + numBounds.Height;
                             float startY = (Height - totalLeftBlockH) / 2f;
 
-                            // 1. Top Left: Dot + Title
                             float topY = startY;
-                            float dotD = 4.5f * dpiScale;
+                            float dotD = 4.2f * dpiScale;
                             float dotGap = 5f * dpiScale;
                             float dotX = padLeft;
                             float dotY = topY + (titleBounds.Height - dotD) / 2f;
 
-                            using (SolidBrush dotBrush = new SolidBrush(brandAccent))
+                            using (SolidBrush dotBrush = new SolidBrush(accentCol))
                                 g.FillEllipse(dotBrush, dotX, dotY, dotD, dotD);
 
                             float titleX = dotX + dotD + dotGap;
@@ -783,10 +780,9 @@ namespace RazerBatteryTray
                                 mTitle.Translate(titleX - titleBounds.Left, topY - titleBounds.Top);
                                 titlePath.Transform(mTitle);
                             }
-                            using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(145, 155, 175)))
+                            using (SolidBrush titleBrush = new SolidBrush(titleCol))
                                 g.FillPath(titleBrush, titlePath);
 
-                            // 2. Large Value: Optical left anchor with dotX
                             float numY = topY + titleBounds.Height + rowGap;
                             float baselineY = numY + numBounds.Height;
 
@@ -795,10 +791,9 @@ namespace RazerBatteryTray
                                 mNum.Translate(padLeft - numBounds.Left, numY - numBounds.Top);
                                 numPath.Transform(mNum);
                             }
-                            using (SolidBrush whiteBrush = new SolidBrush(Color.FromArgb(248, 250, 255)))
+                            using (SolidBrush whiteBrush = new SolidBrush(primaryTextCol))
                                 g.FillPath(whiteBrush, numPath);
 
-                            // Unit: Exact baseline alignment
                             float valGap = 4f * dpiScale;
                             float unitX = padLeft + numBounds.Width + valGap;
                             float unitY = baselineY - unitBounds.Height;
@@ -808,14 +803,13 @@ namespace RazerBatteryTray
                                 mUnit.Translate(unitX - unitBounds.Left, unitY - unitBounds.Top);
                                 unitPath.Transform(mUnit);
                             }
-                            using (SolidBrush accentBrush = new SolidBrush(brandAccent))
+                            using (SolidBrush accentBrush = new SolidBrush(unitCol))
                                 g.FillPath(accentBrush, unitPath);
 
-                            // 3. Right Stepped Energy Bars - Only for Razer
-                            if (!isRapoo)
+                            if (showStageTrack)
                             {
-                                int barCount = totalStages > 0 ? totalStages : 5;
-                                float barW = 4.5f * dpiScale;
+                                int barCount = totalStages;
+                                float barW = 4.2f * dpiScale;
                                 float barGap = 4f * dpiScale;
                                 float totalBarsW = barCount * barW + (barCount - 1) * barGap;
                                 float barStartX = Width - padRight - totalBarsW;
@@ -823,22 +817,22 @@ namespace RazerBatteryTray
 
                                 float minH = 8f * dpiScale;
                                 float maxH = 25f * dpiScale;
-                                float stepH = (maxH - minH) / (barCount - 1);
+                                float stepH = (barCount > 1) ? ((maxH - minH) / (barCount - 1)) : 0f;
 
                                 for (int i = 1; i <= barCount; i++)
                                 {
                                     float barH = minH + (i - 1) * stepH;
                                     float barY = barBaseY - barH;
                                     RectangleF barRect = new RectangleF(barStartX + (i - 1) * (barW + barGap), barY, barW, barH);
-                                    using (GraphicsPath bp = RoundedCard.GetRoundRectF(barRect, 1.75f * dpiScale))
+                                    using (GraphicsPath bp = RoundedCard.GetRoundRectF(barRect, 1.6f * dpiScale))
                                     {
                                         Color c;
                                         if (i == currentStage)
-                                            c = brandAccent; // Active stage
+                                            c = accentCol;
                                         else if (i < currentStage)
-                                            c = Color.FromArgb(0, 135, 68);  // Lower stages
+                                            c = trackMidCol;
                                         else
-                                            c = Color.FromArgb(38, 43, 56);  // Higher stages
+                                            c = trackOffCol;
 
                                         using (SolidBrush b = new SolidBrush(c))
                                             g.FillPath(b, bp);
@@ -850,11 +844,11 @@ namespace RazerBatteryTray
                 }
                 else
                 {
-                    // ================= STYLE 2: 顶置微型指示段 (Faithful & Balanced Compact) =================
+                    // ================= STYLE 2: 顶置微型指示段 =================
                     float padLeft = 14f * dpiScale;
                     float padRight = 14f * dpiScale;
 
-                    float titleFontSize = 9.5f * dpiScale;
+                    float titleFontSize = 9.2f * dpiScale;
                     using (GraphicsPath titlePath = new GraphicsPath())
                     {
                         titlePath.AddString(titleText, ffYaHei, (int)FontStyle.Regular, titleFontSize, PointF.Empty, sf);
@@ -866,7 +860,7 @@ namespace RazerBatteryTray
                         float numFontSize = isXyDiff
                             ? ((maxD >= 10000) ? 14.5f : 16.0f) * dpiScale
                             : ((currentDpi >= 10000 ? 19.5f : 21.5f) * dpiScale);
-                        float unitFontSize = (isXyDiff ? 9f : 10f) * dpiScale;
+                        float unitFontSize = (isXyDiff ? 9f : 9.5f) * dpiScale;
 
                         using (GraphicsPath numPath = new GraphicsPath())
                         using (GraphicsPath unitPath = new GraphicsPath())
@@ -882,13 +876,12 @@ namespace RazerBatteryTray
                             float startY = (Height - totalLeftBlockH) / 2f;
                             float topY = startY;
 
-                            // 1. Top Left: Accent Bar + Title
-                            float barW = 3f * dpiScale;
+                            float barW = 2.8f * dpiScale;
                             float barGap = 5.5f * dpiScale;
                             float barH = titleBounds.Height - 1f * dpiScale;
                             RectangleF pillRect = new RectangleF(padLeft, topY + 0.5f * dpiScale, barW, barH);
                             using (GraphicsPath vp = RoundedCard.GetRoundRectF(pillRect, 1.25f * dpiScale))
-                            using (SolidBrush vb = new SolidBrush(brandAccent))
+                            using (SolidBrush vb = new SolidBrush(accentCol))
                                 g.FillPath(vb, vp);
 
                             float titleX = padLeft + barW + barGap;
@@ -897,15 +890,14 @@ namespace RazerBatteryTray
                                 mTitle.Translate(titleX - titleBounds.Left, topY - titleBounds.Top);
                                 titlePath.Transform(mTitle);
                             }
-                            using (SolidBrush titleBrush = new SolidBrush(Color.FromArgb(145, 155, 175)))
+                            using (SolidBrush titleBrush = new SolidBrush(titleCol))
                                 g.FillPath(titleBrush, titlePath);
 
-                            // 2. Top Right: Mini Capsules - Only for Razer
-                            if (!isRapoo)
+                            if (showStageTrack)
                             {
-                                int segCount = totalStages > 0 ? totalStages : 5;
+                                int segCount = totalStages;
                                 float segW = 11f * dpiScale;
-                                float segH = 4.2f * dpiScale;
+                                float segH = 3.8f * dpiScale;
                                 float segGap = 3.5f * dpiScale;
                                 float totalSegW = segCount * segW + (segCount - 1) * segGap;
                                 float segStartX = Width - padRight - totalSegW;
@@ -914,16 +906,15 @@ namespace RazerBatteryTray
                                 for (int i = 1; i <= segCount; i++)
                                 {
                                     RectangleF segRect = new RectangleF(segStartX + (i - 1) * (segW + segGap), segY, segW, segH);
-                                    using (GraphicsPath sp = RoundedCard.GetRoundRectF(segRect, 1.75f * dpiScale))
+                                    using (GraphicsPath sp = RoundedCard.GetRoundRectF(segRect, 1.6f * dpiScale))
                                     {
-                                        Color c = (i == currentStage) ? brandAccent : Color.FromArgb(38, 43, 56);
+                                        Color c = (i == currentStage) ? accentCol : trackOffCol;
                                         using (SolidBrush b = new SolidBrush(c))
                                             g.FillPath(b, sp);
                                     }
                                 }
                             }
 
-                            // 3. Bottom Row: Number + Unit
                             float numY = topY + titleBounds.Height + rowGap;
                             float baselineY = numY + numBounds.Height;
 
@@ -932,7 +923,7 @@ namespace RazerBatteryTray
                                 mNum.Translate(padLeft - numBounds.Left, numY - numBounds.Top);
                                 numPath.Transform(mNum);
                             }
-                            using (SolidBrush whiteBrush = new SolidBrush(Color.FromArgb(248, 250, 255)))
+                            using (SolidBrush whiteBrush = new SolidBrush(primaryTextCol))
                                 g.FillPath(whiteBrush, numPath);
 
                             float valGap = 4f * dpiScale;
@@ -944,7 +935,7 @@ namespace RazerBatteryTray
                                 mUnit.Translate(unitX - unitBounds.Left, unitY - unitBounds.Top);
                                 unitPath.Transform(mUnit);
                             }
-                            using (SolidBrush accentBrush = new SolidBrush(brandAccent))
+                            using (SolidBrush accentBrush = new SolidBrush(unitCol))
                                 g.FillPath(accentBrush, unitPath);
                         }
                     }
