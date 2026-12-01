@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // 模块名称: CrdrakoDeviceHelper.cs
 // 所属区域: Hardware (硬件驱动层)
 // 核心职责:
@@ -56,6 +56,7 @@ namespace RazerBatteryTray
 
         private const byte StatusPending = 0xA0;
         private const byte StatusOk = 0xA1;
+        private const byte StatusRejected = 0xA2;
         private const byte StatusOkAlt = 0x02;
 
         private const byte GroupSystem = 0x00;
@@ -96,6 +97,9 @@ namespace RazerBatteryTray
         private const int BusyPollIntervalMs = 15;
         private const int MaxBusyPolls = 18;
         private const int MaxSendRetries = 3;
+        private const int PostWriteSettleMs = 55;
+        private const int VerifyPollGapMs = 30;
+        private const int MaxVerifyPolls = 2;
 
         private static byte cachedProfileId = 1;
         private static int[] cachedDpiStagesX = null;
@@ -681,6 +685,13 @@ namespace RazerBatteryTray
             return status == StatusOk || status == StatusOkAlt;
         }
 
+        public static bool MatchesExpectedGroupAndCmd(byte[] raw, byte expectedGroup, byte expectedCmd)
+        {
+            byte[] norm = NormalizeFeatureResponse(raw);
+            if (norm == null || norm.Length < 6) return false;
+            return IsSuccessStatus(norm[0]) && norm[4] == expectedGroup && norm[5] == expectedCmd;
+        }
+
         public static bool TryParseFirmwareVersionResponse(byte[] raw, out string version, out bool isOnline)
         {
             version = "0.0.0.0";
@@ -992,6 +1003,7 @@ namespace RazerBatteryTray
         {
             if (!HidTransport.IsValidHandle(handle) || payload64 == null || payload64.Length < PayloadLength) return null;
             if (HardwareCommandBus.IsCommunicationPaused) return null;
+            byte expectedGroup = payload64[4];
             byte expectedCmd = payload64[5];
 
             for (int sendAttempt = 0; sendAttempt < MaxSendRetries; sendAttempt++)
@@ -1019,15 +1031,21 @@ namespace RazerBatteryTray
                     byte status = norm[0];
                     if (IsSuccessStatus(status))
                     {
-                        if (!checkCmdEcho || norm[5] == expectedCmd)
+                        if (!checkCmdEcho || (norm[4] == expectedGroup && norm[5] == expectedCmd))
                         {
                             return raw;
                         }
                     }
 
+                    if (status == StatusRejected && norm[4] == expectedGroup && norm[5] == expectedCmd)
+                    {
+                        // 固件显式拒绝该参数/指令 (0xA2)，立即中止无效重试
+                        return null;
+                    }
+
                     if (status > StatusOk)
                     {
-                        // 固件回报错误态，跳出内层轮询并重发命令
+                        // 固件回报其它错误态，跳出内层轮询并重发命令
                         break;
                     }
 
@@ -1037,6 +1055,58 @@ namespace RazerBatteryTray
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 有界写后回读校验（适配 54H 原厂固件异步落盘调度）：
+        /// 1. 写命令采用 checkCmdEcho=false（兼容官方 retrySetGet，仅校验 0xA1/0x02）；
+        /// 2. 写失败立即返回 false（设备离线/休眠绝不盲目忙等）；
+        /// 3. 写 ACK 后静待 55ms 供 MCU 更新 RAM profile 并触发 schedule_config_persist_and_sync()，
+        ///    随后最多 2 次回读校验（间隔 30ms），若仍为旧值则最多补发 1 次写+校验。
+        /// </summary>
+        private static bool ExecuteWriteAndVerify(
+            HidDeviceDescriptor ep,
+            byte[] writePayload,
+            byte[] verifyReadPayload,
+            Func<byte[], bool> verifyMatch)
+        {
+            if (ep == null || writePayload == null || verifyReadPayload == null || verifyMatch == null) return false;
+
+            for (int writePass = 0; writePass < 2; writePass++)
+            {
+                if (HardwareCommandBus.IsCommunicationPaused) return false;
+                byte[] ackRaw;
+                if (!TryExecuteOnEndpoint(ep, writePayload, false, out ackRaw))
+                {
+                    return false;
+                }
+
+                Thread.Sleep(PostWriteSettleMs);
+
+                bool gotAnyReadback = false;
+                for (int poll = 0; poll < MaxVerifyPolls; poll++)
+                {
+                    if (HardwareCommandBus.IsCommunicationPaused) return false;
+                    byte[] verifyRaw;
+                    if (TryExecuteOnEndpoint(ep, verifyReadPayload, true, out verifyRaw))
+                    {
+                        gotAnyReadback = true;
+                        if (verifyMatch(verifyRaw))
+                        {
+                            return true;
+                        }
+                    }
+                    if (poll + 1 < MaxVerifyPolls)
+                    {
+                        Thread.Sleep(VerifyPollGapMs);
+                    }
+                }
+
+                // 若连续回读均无响应（设备离线或瞬间休眠），直接快速失败避免阻塞
+                if (!gotAnyReadback) return false;
+            }
+
+            return false;
         }
 
         private static bool TryExecuteOnEndpoint(HidDeviceDescriptor ep, byte[] payload64, bool checkCmdEcho, out byte[] responseRaw)
@@ -1960,9 +2030,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
-                    byte[] rx;
-                    if (TryExecuteOnEndpoint(ep, BuildSetCompetitiveModePayload(isWired, profId, enabled), true, out rx))
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
+                    byte[] tx = BuildSetCompetitiveModePayload(isWired, profId, enabled);
+                    byte[] rxQuery = BuildGetCompetitiveModePayload(isWired, profId);
+                    if (ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        bool v;
+                        return TryParseCompetitiveModeResponse(raw, out v) && v == enabled;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedCompetitiveMode = enabled;
@@ -2018,10 +2092,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
                     byte[] tx = BuildSetLodPayload(isWired, profId, lodTenthsMm);
-                    byte[] rx;
-                    if (tx != null && TryExecuteOnEndpoint(ep, tx, true, out rx))
+                    byte[] rxQuery = BuildGetLodPayload(isWired, profId);
+                    if (tx != null && ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        int v;
+                        return TryParseLodResponse(raw, out v) && v == lodTenthsMm;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedLodTenthsMm = lodTenthsMm;
@@ -2076,9 +2153,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
-                    byte[] rx;
-                    if (TryExecuteOnEndpoint(ep, BuildSetHyperModePayload(isWired, profId, enabled), true, out rx))
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
+                    byte[] tx = BuildSetHyperModePayload(isWired, profId, enabled);
+                    byte[] rxQuery = BuildGetHyperModePayload(isWired, profId);
+                    if (ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        bool v;
+                        return TryParseHyperModeResponse(raw, out v) && v == enabled;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedHyperMode = enabled;
@@ -2136,9 +2217,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
-                    byte[] rx;
-                    if (TryExecuteOnEndpoint(ep, BuildSetSpeedClickPayload(isWired, profId, slot1, slot2), true, out rx))
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
+                    byte[] tx = BuildSetSpeedClickPayload(isWired, profId, slot1, slot2);
+                    byte[] rxQuery = BuildGetSpeedClickPayload(isWired, profId);
+                    if (ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        bool p1, p2;
+                        return TryParseSpeedClickResponse(raw, out p1, out p2) && p1 == slot1 && p2 == slot2;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedSpeedClickSlot1 = slot1;
@@ -2194,9 +2279,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
-                    byte[] rx;
-                    if (TryExecuteOnEndpoint(ep, BuildSetMotionSyncPayload(isWired, profId, enabled), true, out rx))
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
+                    byte[] tx = BuildSetMotionSyncPayload(isWired, profId, enabled);
+                    byte[] rxQuery = BuildGetMotionSyncPayload(isWired, profId);
+                    if (ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        bool v;
+                        return TryParseMotionSyncResponse(raw, out v) && v == enabled;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedMotionSync = enabled;
@@ -2251,9 +2340,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
-                    byte[] rx;
-                    if (TryExecuteOnEndpoint(ep, BuildSetRippleControlPayload(isWired, profId, enabled), true, out rx))
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
+                    byte[] tx = BuildSetRippleControlPayload(isWired, profId, enabled);
+                    byte[] rxQuery = BuildGetRippleControlPayload(isWired, profId);
+                    if (ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        bool v;
+                        return TryParseRippleControlResponse(raw, out v) && v == enabled;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedRippleControl = enabled;
@@ -2308,9 +2401,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
-                    byte[] rx;
-                    if (TryExecuteOnEndpoint(ep, BuildSetAngleSnapPayload(isWired, profId, enabled), true, out rx))
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
+                    byte[] tx = BuildSetAngleSnapPayload(isWired, profId, enabled);
+                    byte[] rxQuery = BuildGetAngleSnapPayload(isWired, profId);
+                    if (ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        bool v;
+                        return TryParseAngleSnapResponse(raw, out v) && v == enabled;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedAngleSnap = enabled;
@@ -2366,10 +2463,13 @@ namespace RazerBatteryTray
                 {
                     HidDeviceDescriptor ep = endpoints[i];
                     bool isWired = (ep.ProductId == WiredProductId);
-                    byte profId = EnsureProfileIdShortLived(ep, isWired, false);
+                    byte profId = EnsureProfileIdShortLived(ep, isWired, true);
                     byte[] tx = BuildSetDebounceTimePayload(isWired, profId, debounceMs);
-                    byte[] rx;
-                    if (tx != null && TryExecuteOnEndpoint(ep, tx, true, out rx))
+                    byte[] rxQuery = BuildGetDebounceTimePayload(isWired, profId);
+                    if (tx != null && ExecuteWriteAndVerify(ep, tx, rxQuery, delegate(byte[] raw) {
+                        int v;
+                        return TryParseDebounceTimeResponse(raw, out v) && v == debounceMs;
+                    }))
                     {
                         cachedControlEndpoint = ep;
                         cachedDebounceTimeMs = debounceMs;

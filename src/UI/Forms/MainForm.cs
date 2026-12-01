@@ -1,4 +1,4 @@
-﻿// ⚠️ AI 维护准则 (AI MAINTENANCE DIRECTIVE - DO NOT REMOVE) ⚠️
+// ⚠️ AI 维护准则 (AI MAINTENANCE DIRECTIVE - DO NOT REMOVE) ⚠️
 
 // 1. 目标平台与编译规范：严格维持 C# 5.0 语法标准与 .NET Framework 4.0 兼容性。严禁引入任何第三方包或依赖。
 
@@ -651,6 +651,7 @@ namespace RazerBatteryTray
         private readonly object dpiDispatchLock = new object();
         private bool isDpiDispatching = false;
         private long dpiMonitorSuppressUntilTicks = 0;
+        private long lastManualTuningWriteTicks = 0;
 
         private bool isGamingActive = false;
         private int inGameRuntimeDpiStage = 0;

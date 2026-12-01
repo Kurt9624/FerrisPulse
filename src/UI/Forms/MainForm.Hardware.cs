@@ -749,6 +749,17 @@ namespace RazerBatteryTray
             }
         }
 
+        private void MarkManualTuningWrite()
+        {
+            Interlocked.Exchange(ref lastManualTuningWriteTicks, DateTime.UtcNow.Ticks);
+        }
+
+        private bool IsManualTuningWriteGraceActive()
+        {
+            long ticks = Interlocked.Read(ref lastManualTuningWriteTicks);
+            return ticks > 0 && (DateTime.UtcNow.Ticks - ticks) < TimeSpan.FromSeconds(2.5).Ticks;
+        }
+
         public void SetCompetitiveModeFromUI(bool enabled)
         {
             SetCompetitiveModeForDevice(enabled, null);
@@ -759,41 +770,66 @@ namespace RazerBatteryTray
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingCompetitiveMode(curDev)) return;
 
+            bool prevDesktop = desktopCompetitiveMode;
+            bool prevDevVal = curDev.CompetitiveMode;
             desktopCompetitiveMode = enabled;
-            SaveConfig();
 
             bool shouldWriteNow = (!isGamingActive || !autoGameCompModeEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.CompetitiveMode = enabled;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    lastInfo.CompetitiveMode = enabled;
-                }
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
+            }
+
+            MarkManualTuningWrite();
+            curDev.CompetitiveMode = enabled;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                lastInfo.CompetitiveMode = enabled;
             }
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
 
-            if (!shouldWriteNow) return;
-
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetCompetitiveMode(curDev, enabled);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
 
                 if (ok)
                 {
+                    MarkManualTuningWrite();
                     try
                     {
                         this.SafeBeginInvoke(new Action(() => {
+                            desktopCompetitiveMode = enabled;
                             curDev.CompetitiveMode = enabled;
                             if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
                             {
                                 lastInfo.CompetitiveMode = enabled;
+                            }
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopCompetitiveMode = prevDesktop;
+                            curDev.CompetitiveMode = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                lastInfo.CompetitiveMode = prevDevVal;
                             }
                             UpdatePollingRateDisplayStates();
                             UpdateStatusDisplay();
@@ -865,41 +901,66 @@ namespace RazerBatteryTray
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingHyperMode(curDev)) return;
 
+            bool prevDesktop = desktopHyperMode;
+            bool prevDevVal = curDev.HyperMode;
             desktopHyperMode = enabled;
-            SaveConfig();
 
             bool shouldWriteNow = (!isGamingActive || !autoGameHyperModeEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.HyperMode = enabled;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    lastInfo.HyperMode = enabled;
-                }
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
+            }
+
+            MarkManualTuningWrite();
+            curDev.HyperMode = enabled;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                lastInfo.HyperMode = enabled;
             }
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
 
-            if (!shouldWriteNow) return;
-
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetHyperMode(curDev, enabled);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
 
                 if (ok)
                 {
+                    MarkManualTuningWrite();
                     try
                     {
                         this.SafeBeginInvoke(new Action(() => {
+                            desktopHyperMode = enabled;
                             curDev.HyperMode = enabled;
                             if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
                             {
                                 lastInfo.HyperMode = enabled;
+                            }
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopHyperMode = prevDesktop;
+                            curDev.HyperMode = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                lastInfo.HyperMode = prevDevVal;
                             }
                             UpdatePollingRateDisplayStates();
                             UpdateStatusDisplay();
@@ -971,46 +1032,77 @@ namespace RazerBatteryTray
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingSpeedClick(curDev)) return;
 
+            bool prevDesktop1 = desktopSpeedClickSlot1;
+            bool prevDesktop2 = desktopSpeedClickSlot2;
+            bool prevDev1 = curDev.SpeedClickSlot1;
+            bool prevDev2 = curDev.SpeedClickSlot2;
             desktopSpeedClickSlot1 = slot1;
             desktopSpeedClickSlot2 = slot2;
-            SaveConfig();
 
             bool shouldWriteNow = (!isGamingActive || !autoGameSpeedClickEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.SpeedClickSlot1 = slot1;
-                curDev.SpeedClickSlot2 = slot2;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    lastInfo.SpeedClickSlot1 = slot1;
-                    lastInfo.SpeedClickSlot2 = slot2;
-                }
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
+            }
+
+            MarkManualTuningWrite();
+            curDev.SpeedClickSlot1 = slot1;
+            curDev.SpeedClickSlot2 = slot2;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                lastInfo.SpeedClickSlot1 = slot1;
+                lastInfo.SpeedClickSlot2 = slot2;
             }
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
 
-            if (!shouldWriteNow) return;
-
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetSpeedClick(curDev, slot1, slot2);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
 
                 if (ok)
                 {
+                    MarkManualTuningWrite();
                     try
                     {
                         this.SafeBeginInvoke(new Action(() => {
+                            desktopSpeedClickSlot1 = slot1;
+                            desktopSpeedClickSlot2 = slot2;
                             curDev.SpeedClickSlot1 = slot1;
                             curDev.SpeedClickSlot2 = slot2;
                             if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
                             {
                                 lastInfo.SpeedClickSlot1 = slot1;
                                 lastInfo.SpeedClickSlot2 = slot2;
+                            }
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopSpeedClickSlot1 = prevDesktop1;
+                            desktopSpeedClickSlot2 = prevDesktop2;
+                            curDev.SpeedClickSlot1 = prevDev1;
+                            curDev.SpeedClickSlot2 = prevDev2;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                lastInfo.SpeedClickSlot1 = prevDev1;
+                                lastInfo.SpeedClickSlot2 = prevDev2;
                             }
                             UpdatePollingRateDisplayStates();
                             UpdateStatusDisplay();
@@ -1101,37 +1193,65 @@ namespace RazerBatteryTray
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingDebounceTime(curDev)) return;
 
+            int prevDesktop = desktopDebounceTimeMs;
+            int prevDevVal = curDev.DebounceTimeMs;
             desktopDebounceTimeMs = debounceMs;
-            SaveConfig();
 
             bool shouldWriteNow = (!isGamingActive || !autoGameDebounceEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.DebounceTimeMs = debounceMs;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
-                    lastInfo.DebounceTimeMs = debounceMs;
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
             }
+
+            MarkManualTuningWrite();
+            curDev.DebounceTimeMs = debounceMs;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                lastInfo.DebounceTimeMs = debounceMs;
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
-            if (!shouldWriteNow) return;
 
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetDebounceTime(curDev, debounceMs);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
                 if (ok)
                 {
-                    this.SafeBeginInvoke(new Action(() => {
-                        curDev.DebounceTimeMs = debounceMs;
-                        if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
-                            lastInfo.DebounceTimeMs = debounceMs;
-                        UpdatePollingRateDisplayStates();
-                        UpdateStatusDisplay();
-                    }));
+                    MarkManualTuningWrite();
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopDebounceTimeMs = debounceMs;
+                            curDev.DebounceTimeMs = debounceMs;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                                lastInfo.DebounceTimeMs = debounceMs;
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopDebounceTimeMs = prevDesktop;
+                            curDev.DebounceTimeMs = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                                lastInfo.DebounceTimeMs = prevDevVal;
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
                 }
             }) { IsBackground = true }.Start();
         }
@@ -1174,34 +1294,63 @@ namespace RazerBatteryTray
         {
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingMotionSync(curDev)) return;
+
+            bool prevDesktop = desktopMotionSync;
+            bool prevDevVal = curDev.MotionSync;
             desktopMotionSync = enabled;
-            SaveConfig();
+
             bool shouldWriteNow = (!isGamingActive || !autoGameMotionSyncEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.MotionSync = enabled;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.MotionSync = enabled;
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
             }
+
+            MarkManualTuningWrite();
+            curDev.MotionSync = enabled;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.MotionSync = enabled;
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
-            if (!shouldWriteNow) return;
 
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetMotionSync(curDev, enabled);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
                 if (ok)
                 {
-                    this.SafeBeginInvoke(new Action(() => {
-                        curDev.MotionSync = enabled;
-                        if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.MotionSync = enabled;
-                        UpdatePollingRateDisplayStates();
-                        UpdateStatusDisplay();
-                    }));
+                    MarkManualTuningWrite();
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopMotionSync = enabled;
+                            curDev.MotionSync = enabled;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.MotionSync = enabled;
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopMotionSync = prevDesktop;
+                            curDev.MotionSync = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.MotionSync = prevDevVal;
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
                 }
             }) { IsBackground = true }.Start();
         }
@@ -1243,34 +1392,63 @@ namespace RazerBatteryTray
         {
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingRippleControl(curDev)) return;
+
+            bool prevDesktop = desktopRippleControl;
+            bool prevDevVal = curDev.RippleControl;
             desktopRippleControl = enabled;
-            SaveConfig();
+
             bool shouldWriteNow = (!isGamingActive || !autoGameRippleControlEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.RippleControl = enabled;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.RippleControl = enabled;
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
             }
+
+            MarkManualTuningWrite();
+            curDev.RippleControl = enabled;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.RippleControl = enabled;
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
-            if (!shouldWriteNow) return;
 
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetRippleControl(curDev, enabled);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
                 if (ok)
                 {
-                    this.SafeBeginInvoke(new Action(() => {
-                        curDev.RippleControl = enabled;
-                        if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.RippleControl = enabled;
-                        UpdatePollingRateDisplayStates();
-                        UpdateStatusDisplay();
-                    }));
+                    MarkManualTuningWrite();
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopRippleControl = enabled;
+                            curDev.RippleControl = enabled;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.RippleControl = enabled;
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopRippleControl = prevDesktop;
+                            curDev.RippleControl = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.RippleControl = prevDevVal;
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
                 }
             }) { IsBackground = true }.Start();
         }
@@ -1312,34 +1490,63 @@ namespace RazerBatteryTray
         {
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingAngleSnap(curDev)) return;
+
+            bool prevDesktop = desktopAngleSnap;
+            bool prevDevVal = curDev.AngleSnap;
             desktopAngleSnap = enabled;
-            SaveConfig();
+
             bool shouldWriteNow = (!isGamingActive || !autoGameAngleSnapEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.AngleSnap = enabled;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.AngleSnap = enabled;
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
             }
+
+            MarkManualTuningWrite();
+            curDev.AngleSnap = enabled;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.AngleSnap = enabled;
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
-            if (!shouldWriteNow) return;
 
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetAngleSnap(curDev, enabled);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
                 if (ok)
                 {
-                    this.SafeBeginInvoke(new Action(() => {
-                        curDev.AngleSnap = enabled;
-                        if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.AngleSnap = enabled;
-                        UpdatePollingRateDisplayStates();
-                        UpdateStatusDisplay();
-                    }));
+                    MarkManualTuningWrite();
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopAngleSnap = enabled;
+                            curDev.AngleSnap = enabled;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.AngleSnap = enabled;
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopAngleSnap = prevDesktop;
+                            curDev.AngleSnap = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase)) lastInfo.AngleSnap = prevDevVal;
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
                 }
             }) { IsBackground = true }.Start();
         }
@@ -1386,37 +1593,44 @@ namespace RazerBatteryTray
             var curDev = explicitDev ?? selectedDevice ?? GetActiveMouseDevice();
             if (curDev == null || !IsDeviceSupportingLod(curDev)) return;
 
+            int prevDesktop = desktopLodTenthsMm;
+            int prevDevVal = curDev.LodTenthsMm;
             desktopLodTenthsMm = lodTenthsMm;
-            SaveConfig();
 
             bool shouldWriteNow = (!isGamingActive || !autoGameLodEnabled);
-            if (shouldWriteNow)
+            if (!shouldWriteNow)
             {
-                curDev.LodTenthsMm = lodTenthsMm;
-                if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
-                {
-                    lastInfo.LodTenthsMm = lodTenthsMm;
-                }
+                SaveConfig();
+                UpdatePollingRateDisplayStates();
+                UpdateStatusDisplay();
+                return;
+            }
+
+            MarkManualTuningWrite();
+            curDev.LodTenthsMm = lodTenthsMm;
+            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                lastInfo.LodTenthsMm = lodTenthsMm;
             }
             UpdatePollingRateDisplayStates();
             UpdateStatusDisplay();
 
-            if (!shouldWriteNow) return;
-
             new Thread(() => {
                 bool ok = false;
-                for (int attempt = 0; attempt < 3; attempt++)
+                for (int attempt = 0; attempt < 2; attempt++)
                 {
                     ok = HardwareCommandBus.SetLod(curDev, lodTenthsMm);
                     if (ok) break;
-                    Thread.Sleep(60);
+                    Thread.Sleep(40);
                 }
 
                 if (ok)
                 {
+                    MarkManualTuningWrite();
                     try
                     {
                         this.SafeBeginInvoke(new Action(() => {
+                            desktopLodTenthsMm = lodTenthsMm;
                             curDev.LodTenthsMm = lodTenthsMm;
                             if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
                             {
@@ -1430,6 +1644,35 @@ namespace RazerBatteryTray
                                     if (tmi != null && tmi.Tag is int)
                                     {
                                         tmi.Checked = ((int)tmi.Tag == lodTenthsMm);
+                                    }
+                                }
+                            }
+                            SaveConfig();
+                            UpdatePollingRateDisplayStates();
+                            UpdateStatusDisplay();
+                        }));
+                    }
+                    catch { }
+                }
+                else
+                {
+                    try
+                    {
+                        this.SafeBeginInvoke(new Action(() => {
+                            desktopLodTenthsMm = prevDesktop;
+                            curDev.LodTenthsMm = prevDevVal;
+                            if (lastInfo != null && string.Equals(lastInfo.DeviceId, curDev.DeviceId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                lastInfo.LodTenthsMm = prevDevVal;
+                            }
+                            if (lodMenu != null)
+                            {
+                                foreach (ToolStripItem it in lodMenu.DropDownItems)
+                                {
+                                    var tmi = it as ToolStripMenuItem;
+                                    if (tmi != null && tmi.Tag is int)
+                                    {
+                                        tmi.Checked = ((int)tmi.Tag == prevDevVal);
                                     }
                                 }
                             }
@@ -1973,107 +2216,52 @@ namespace RazerBatteryTray
                         }
                     }
 
-                    // 3. 竞技模式安全对齐：若开启游戏联动竞技模式且硬件残留非桌面态，冷启动校准恢复为桌面态
-                    if (supportsComp && autoGameCompModeEnabled && dev.CompetitiveMode != desktopCompetitiveMode)
+                    // 3. 传感器与微动参数冷启动同步：非游戏态下以硬件真实物理状态为基准（严禁拿本地陈旧默认值反写鼠标板载）
+                    if (!IsManualTuningWriteGraceActive())
                     {
-                        bool targetComp = desktopCompetitiveMode;
-                        ThreadPool.QueueUserWorkItem(_ => {
-                            for (int attempt = 0; attempt < 3; attempt++)
-                            {
-                                if (HardwareCommandBus.SetCompetitiveMode(dev, targetComp))
-                                {
-                                    dev.CompetitiveMode = targetComp;
-                                    try
-                                    {
-                                        this.SafeBeginInvoke(new Action(() => {
-                                            UpdatePollingRateDisplayStates();
-                                            UpdateStatusDisplay();
-                                        }));
-                                    }
-                                    catch { }
-                                    break;
-                                }
-                                Thread.Sleep(80);
-                            }
-                        });
-                    }
-
-                    // 3a. Hyper Mode 安全对齐：若开启游戏联动 Hyper Mode 且硬件残留非桌面态，冷启动校准恢复为桌面态
-                    if (supportsHyper && autoGameHyperModeEnabled && dev.HyperMode != desktopHyperMode)
-                    {
-                        bool targetHyper = desktopHyperMode;
-                        ThreadPool.QueueUserWorkItem(_ => {
-                            for (int attempt = 0; attempt < 3; attempt++)
-                            {
-                                if (HardwareCommandBus.SetHyperMode(dev, targetHyper))
-                                {
-                                    dev.HyperMode = targetHyper;
-                                    try
-                                    {
-                                        this.SafeBeginInvoke(new Action(() => {
-                                            UpdatePollingRateDisplayStates();
-                                            UpdateStatusDisplay();
-                                        }));
-                                    }
-                                    catch { }
-                                    break;
-                                }
-                                Thread.Sleep(80);
-                            }
-                        });
-                    }
-
-                    // 3b. Speed Click 安全对齐：若开启游戏联动 Speed Click 且硬件残留非桌面态，冷启动校准恢复为桌面态
-                    if (supportsSpeed && autoGameSpeedClickEnabled &&
-                        (dev.SpeedClickSlot1 != desktopSpeedClickSlot1 || dev.SpeedClickSlot2 != desktopSpeedClickSlot2))
-                    {
-                        bool targetSc1 = desktopSpeedClickSlot1;
-                        bool targetSc2 = desktopSpeedClickSlot2;
-                        ThreadPool.QueueUserWorkItem(_ => {
-                            for (int attempt = 0; attempt < 3; attempt++)
-                            {
-                                if (HardwareCommandBus.SetSpeedClick(dev, targetSc1, targetSc2))
-                                {
-                                    dev.SpeedClickSlot1 = targetSc1;
-                                    dev.SpeedClickSlot2 = targetSc2;
-                                    try
-                                    {
-                                        this.SafeBeginInvoke(new Action(() => {
-                                            UpdatePollingRateDisplayStates();
-                                            UpdateStatusDisplay();
-                                        }));
-                                    }
-                                    catch { }
-                                    break;
-                                }
-                                Thread.Sleep(80);
-                            }
-                        });
-                    }
-
-                    // 4. 静默高度 (LOD) 安全对齐：若开启 LOD 联动且硬件残留非桌面值，冷启动校准恢复为桌面值
-                    if (supportsLod && autoGameLodEnabled && desktopLodTenthsMm > 0 && dev.LodTenthsMm > 0 && dev.LodTenthsMm != desktopLodTenthsMm)
-                    {
-                        int targetLod = desktopLodTenthsMm;
-                        ThreadPool.QueueUserWorkItem(_ => {
-                            for (int attempt = 0; attempt < 3; attempt++)
-                            {
-                                if (HardwareCommandBus.SetLod(dev, targetLod))
-                                {
-                                    dev.LodTenthsMm = targetLod;
-                                    try
-                                    {
-                                        this.SafeBeginInvoke(new Action(() => {
-                                            UpdatePollingRateDisplayStates();
-                                            UpdateStatusDisplay();
-                                        }));
-                                    }
-                                    catch { }
-                                    break;
-                                }
-                                Thread.Sleep(80);
-                            }
-                        });
+                        bool adoptedHw = false;
+                        if (supportsComp && desktopCompetitiveMode != dev.CompetitiveMode)
+                        {
+                            desktopCompetitiveMode = dev.CompetitiveMode;
+                            adoptedHw = true;
+                        }
+                        if (supportsHyper && desktopHyperMode != dev.HyperMode)
+                        {
+                            desktopHyperMode = dev.HyperMode;
+                            adoptedHw = true;
+                        }
+                        if (supportsSpeed && (desktopSpeedClickSlot1 != dev.SpeedClickSlot1 || desktopSpeedClickSlot2 != dev.SpeedClickSlot2))
+                        {
+                            desktopSpeedClickSlot1 = dev.SpeedClickSlot1;
+                            desktopSpeedClickSlot2 = dev.SpeedClickSlot2;
+                            adoptedHw = true;
+                        }
+                        if (supportsLod && dev.LodTenthsMm > 0 && desktopLodTenthsMm != dev.LodTenthsMm)
+                        {
+                            desktopLodTenthsMm = dev.LodTenthsMm;
+                            adoptedHw = true;
+                        }
+                        if (IsDeviceSupportingDebounceTime(dev) && dev.DebounceTimeMs >= 0 && desktopDebounceTimeMs != dev.DebounceTimeMs)
+                        {
+                            desktopDebounceTimeMs = dev.DebounceTimeMs;
+                            adoptedHw = true;
+                        }
+                        if (IsDeviceSupportingMotionSync(dev) && desktopMotionSync != dev.MotionSync)
+                        {
+                            desktopMotionSync = dev.MotionSync;
+                            adoptedHw = true;
+                        }
+                        if (IsDeviceSupportingRippleControl(dev) && desktopRippleControl != dev.RippleControl)
+                        {
+                            desktopRippleControl = dev.RippleControl;
+                            adoptedHw = true;
+                        }
+                        if (IsDeviceSupportingAngleSnap(dev) && desktopAngleSnap != dev.AngleSnap)
+                        {
+                            desktopAngleSnap = dev.AngleSnap;
+                            adoptedHw = true;
+                        }
+                        if (adoptedHw) SaveConfig();
                     }
 
                     // 2. 回报率安全对齐：
@@ -2155,60 +2343,44 @@ namespace RazerBatteryTray
                     }
                 }
 
-                // 3. 竞技模式：若支持并开启自动竞技联动，关机/睡眠前同步恢复为桌面状态
-                if (IsDeviceSupportingCompetitiveMode(curDev) && autoGameCompModeEnabled)
+                // 3. 竞技模式：仅在当前处于游戏联动活跃态时，退出/睡眠前同步恢复为桌面状态（非游戏态绝不覆写硬件）
+                if (isGamingActive && IsDeviceSupportingCompetitiveMode(curDev) && autoGameCompModeEnabled)
                 {
-                    if (isGamingActive || curDev.CompetitiveMode != desktopCompetitiveMode)
-                    {
-                        HardwareCommandBus.SetCompetitiveMode(curDev, desktopCompetitiveMode);
-                    }
+                    HardwareCommandBus.SetCompetitiveMode(curDev, desktopCompetitiveMode);
                 }
 
-                // 3a. Hyper Mode：若支持并开启自动 Hyper Mode 联动，关机/睡眠前同步恢复为桌面状态
-                if (IsDeviceSupportingHyperMode(curDev) && autoGameHyperModeEnabled)
+                // 3a. Hyper Mode：仅在游戏联动活跃态时恢复
+                if (isGamingActive && IsDeviceSupportingHyperMode(curDev) && autoGameHyperModeEnabled)
                 {
-                    if (isGamingActive || curDev.HyperMode != desktopHyperMode)
-                    {
-                        HardwareCommandBus.SetHyperMode(curDev, desktopHyperMode);
-                    }
+                    HardwareCommandBus.SetHyperMode(curDev, desktopHyperMode);
                 }
 
-                // 3b. Speed Click：若支持并开启自动 Speed Click 联动，关机/睡眠前同步恢复为桌面状态
-                if (IsDeviceSupportingSpeedClick(curDev) && autoGameSpeedClickEnabled)
+                // 3b. Speed Click：仅在游戏联动活跃态时恢复
+                if (isGamingActive && IsDeviceSupportingSpeedClick(curDev) && autoGameSpeedClickEnabled)
                 {
-                    if (isGamingActive || curDev.SpeedClickSlot1 != desktopSpeedClickSlot1 || curDev.SpeedClickSlot2 != desktopSpeedClickSlot2)
-                    {
-                        HardwareCommandBus.SetSpeedClick(curDev, desktopSpeedClickSlot1, desktopSpeedClickSlot2);
-                    }
+                    HardwareCommandBus.SetSpeedClick(curDev, desktopSpeedClickSlot1, desktopSpeedClickSlot2);
                 }
 
-                // 4. 静默高度 (LOD)：若支持并开启 LOD 联动，关机/睡眠前同步恢复为桌面高度
-                if (IsDeviceSupportingLod(curDev) && autoGameLodEnabled && desktopLodTenthsMm > 0)
+                // 4. 静默高度 (LOD) 与其余传感器/微动参数：仅在游戏联动活跃态时恢复，严禁非游戏退出误覆写板载
+                if (isGamingActive && IsDeviceSupportingLod(curDev) && autoGameLodEnabled && desktopLodTenthsMm > 0)
                 {
-                    if (isGamingActive || (curDev.LodTenthsMm > 0 && curDev.LodTenthsMm != desktopLodTenthsMm))
-                    {
-                        HardwareCommandBus.SetLod(curDev, desktopLodTenthsMm);
-                    }
+                    HardwareCommandBus.SetLod(curDev, desktopLodTenthsMm);
                 }
-                if (IsDeviceSupportingDebounceTime(curDev) && autoGameDebounceEnabled && desktopDebounceTimeMs >= 0)
+                if (isGamingActive && IsDeviceSupportingDebounceTime(curDev) && autoGameDebounceEnabled && desktopDebounceTimeMs >= 0)
                 {
-                    if (isGamingActive || (curDev.DebounceTimeMs >= 0 && curDev.DebounceTimeMs != desktopDebounceTimeMs))
-                        HardwareCommandBus.SetDebounceTime(curDev, desktopDebounceTimeMs);
+                    HardwareCommandBus.SetDebounceTime(curDev, desktopDebounceTimeMs);
                 }
-                if (IsDeviceSupportingMotionSync(curDev) && autoGameMotionSyncEnabled)
+                if (isGamingActive && IsDeviceSupportingMotionSync(curDev) && autoGameMotionSyncEnabled)
                 {
-                    if (isGamingActive || curDev.MotionSync != desktopMotionSync)
-                        HardwareCommandBus.SetMotionSync(curDev, desktopMotionSync);
+                    HardwareCommandBus.SetMotionSync(curDev, desktopMotionSync);
                 }
-                if (IsDeviceSupportingRippleControl(curDev) && autoGameRippleControlEnabled)
+                if (isGamingActive && IsDeviceSupportingRippleControl(curDev) && autoGameRippleControlEnabled)
                 {
-                    if (isGamingActive || curDev.RippleControl != desktopRippleControl)
-                        HardwareCommandBus.SetRippleControl(curDev, desktopRippleControl);
+                    HardwareCommandBus.SetRippleControl(curDev, desktopRippleControl);
                 }
-                if (IsDeviceSupportingAngleSnap(curDev) && autoGameAngleSnapEnabled)
+                if (isGamingActive && IsDeviceSupportingAngleSnap(curDev) && autoGameAngleSnapEnabled)
                 {
-                    if (isGamingActive || curDev.AngleSnap != desktopAngleSnap)
-                        HardwareCommandBus.SetAngleSnap(curDev, desktopAngleSnap);
+                    HardwareCommandBus.SetAngleSnap(curDev, desktopAngleSnap);
                 }
             }
             catch { }
@@ -2726,6 +2898,20 @@ namespace RazerBatteryTray
                         if (lastInfo != null && lastInfo.DeviceId == curDev.DeviceId) lastInfo.AngleSnap = targetAs;
                         inGameRuntimeAngleSnap = isEntering ? (bool?)targetAs : null;
                     }
+                    if (applyDebounce || applyMs || applyRp || applyAs)
+                    {
+                        if (isEntering)
+                        {
+                            if (!applyRate && !applyDpi && !applyComp && !applyHyper && !applySpeed && !applyLod && activeProfile != null)
+                            {
+                                inGameActiveGameTitle = !string.IsNullOrEmpty(activeProfile.FriendlyTitle) ? activeProfile.FriendlyTitle : (activeProfile.ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? activeProfile.ProcessName.Substring(0, activeProfile.ProcessName.Length - 4) : activeProfile.ProcessName);
+                            }
+                        }
+                        else
+                        {
+                            if (!applyRate && !applyDpi && !applyComp && !applyHyper && !applySpeed && !applyLod) inGameActiveGameTitle = "";
+                        }
+                    }
 
                     UpdateStatusDisplay();
                     UpdatePollingRateDisplayStates();
@@ -2739,20 +2925,27 @@ namespace RazerBatteryTray
                     if (gameRateNotifyToast)
                     {
                         List<string> parts = new List<string>();
-                        if (applyRate) parts.Add(string.Format("回报率{0}至 {1} Hz", isEntering ? "切换" : "恢复", targetHz));
-                        if (applyDpi) parts.Add(string.Format("DPI {0}至第 {1} 档 ({2} DPI)", isEntering ? "切换" : "恢复", targetStage, targetDpi));
-                        if (applyComp) parts.Add(targetComp ? "竞技模式开启 (≥20K)" : "竞技模式关闭");
-                        if (applyHyper) parts.Add(targetHyper ? "Hyper Mode 开启" : "Hyper Mode 关闭");
-                        if (applySpeed) parts.Add(string.Format("Speed Click 左:{0} / 右:{1}", targetSc1 ? "开" : "关", targetSc2 ? "开" : "关"));
-                        if (applyLod) parts.Add(string.Format("LOD {0}至 {1}", isEntering ? "切换" : "恢复", MouseBatteryInfo.FormatLodTenthsMm(targetLod)));
-                        string detail = string.Join("，", parts.ToArray());
-                        if (isEntering)
+                        if (applyRate) parts.Add(string.Format(Localization.T("回报率{0}至 {1} Hz", "Polling Rate {0} to {1} Hz"), isEntering ? Localization.T("切换", "switched") : Localization.T("恢复", "restored"), targetHz));
+                        if (applyDpi) parts.Add(string.Format(Localization.T("DPI {0}至第 {1} 档 ({2} DPI)", "DPI {0} to Stage {1} ({2} DPI)"), isEntering ? Localization.T("切换", "switched") : Localization.T("恢复", "restored"), targetStage, targetDpi));
+                        if (applyComp) parts.Add(targetComp ? Localization.T("竞技模式开启 (≥20K)", "Competitive Mode ON (≥20K)") : Localization.T("竞技模式关闭", "Competitive Mode OFF"));
+                        if (applyHyper) parts.Add(targetHyper ? Localization.T("Hyper Mode 开启", "Hyper Mode ON") : Localization.T("Hyper Mode 关闭", "Hyper Mode OFF"));
+                        if (applySpeed) parts.Add(string.Format(Localization.T("Speed Click 左:{0} / 右:{1}", "Speed Click L:{0} / R:{1}"), targetSc1 ? Localization.T("开", "ON") : Localization.T("关", "OFF"), targetSc2 ? Localization.T("开", "ON") : Localization.T("关", "OFF")));
+                        if (applyLod) parts.Add(string.Format("LOD {0} {1}", isEntering ? Localization.T("切换至", "->") : Localization.T("恢复至", "restored to"), MouseBatteryInfo.FormatLodTenthsMm(targetLod)));
+                        if (applyDebounce) parts.Add(string.Format("Debounce {0} {1}ms", isEntering ? Localization.T("切换至", "->") : Localization.T("恢复至", "restored to"), targetDb));
+                        if (applyMs) parts.Add(targetMs ? Localization.T("Motion Sync 开启", "Motion Sync ON") : Localization.T("Motion Sync 关闭", "Motion Sync OFF"));
+                        if (applyRp) parts.Add(targetRp ? Localization.T("Ripple Control 开启", "Ripple Control ON") : Localization.T("Ripple Control 关闭", "Ripple Control OFF"));
+                        if (applyAs) parts.Add(targetAs ? Localization.T("Angle Snap 开启", "Angle Snap ON") : Localization.T("Angle Snap 关闭", "Angle Snap OFF"));
+                        if (parts.Count > 0)
                         {
-                            SafeShowBalloonTip(3000, "FerrisPulse · 游戏配置已应用", "检测到游戏运行，" + detail, ToolTipIcon.Info);
-                        }
-                        else
-                        {
-                            SafeShowBalloonTip(3000, "FerrisPulse · 常规桌面状态", "已切回桌面，" + detail, ToolTipIcon.Info);
+                            string detail = string.Join(Localization.T("，", ", "), parts.ToArray());
+                            if (isEntering)
+                            {
+                                SafeShowBalloonTip(3000, Localization.T("FerrisPulse · 游戏配置已应用", "FerrisPulse · Game Profile Active"), Localization.T("检测到游戏运行，", "Game detected: ") + detail, ToolTipIcon.Info);
+                            }
+                            else
+                            {
+                                SafeShowBalloonTip(3000, Localization.T("FerrisPulse · 常规桌面状态", "FerrisPulse · Desktop Mode"), Localization.T("已切回桌面，", "Returned to desktop: ") + detail, ToolTipIcon.Info);
+                            }
                         }
                     }
 
@@ -5102,13 +5295,20 @@ namespace RazerBatteryTray
             {
                 if (lblPerfTitle != null)
                 {
-                    // 保持上游原版风格：原版此链为已有品牌保留品牌标题，
-                    // 且本来就没有迈从分支——迈从鼠标走 else 的通用标题。
-                    if (isValkyrieMouse) lblPerfTitle.Text = "瓦尔基里鼠标性能与档位调节";
-                    else if (isLogitechMouse) lblPerfTitle.Text = "罗技鼠标性能与档位调节";
-                    else if (isRapooMouse) lblPerfTitle.Text = "雷柏鼠标性能与档位调节";
-                    else if (isFdasMouse) lblPerfTitle.Text = (info.Brand ?? "外设") + " 鼠标性能与档位调节";
-                    else lblPerfTitle.Text = "鼠标性能与档位调节";
+                    if (Localization.IsEnglish)
+                    {
+                        lblPerfTitle.Text = Localization.Get("perf.card_title");
+                    }
+                    else
+                    {
+                        // 保持上游原版风格：原版此链为已有品牌保留品牌标题，
+                        // 且本来就没有迈从分支——迈从鼠标走 else 的通用标题。
+                        if (isValkyrieMouse) lblPerfTitle.Text = "瓦尔基里鼠标性能与档位调节";
+                        else if (isLogitechMouse) lblPerfTitle.Text = "罗技鼠标性能与档位调节";
+                        else if (isRapooMouse) lblPerfTitle.Text = "雷柏鼠标性能与档位调节";
+                        else if (isFdasMouse) lblPerfTitle.Text = (info.Brand ?? "外设") + " 鼠标性能与档位调节";
+                        else lblPerfTitle.Text = "鼠标性能与档位调节";
+                    }
                 }
                 if (rateMenu != null) rateMenu.Visible = true;
 
@@ -5120,6 +5320,10 @@ namespace RazerBatteryTray
                 bool supportsHyperMode = IsSelectedDeviceSupportingHyperMode();
                 bool supportsSpeedClick = IsSelectedDeviceSupportingSpeedClick();
                 bool supportsLod = IsSelectedDeviceSupportingLod();
+                bool supportsDebounce = IsSelectedDeviceSupportingDebounceTime();
+                bool supportsMotionSync = IsSelectedDeviceSupportingMotionSync();
+                bool supportsRippleControl = IsSelectedDeviceSupportingRippleControl();
+                bool supportsAngleSnap = IsSelectedDeviceSupportingAngleSnap();
 
                 // 设备固件拒绝写回报率时：回报率联动在运行期强制关闭（不落盘，
                 // 换回可写设备后仍按用户原本保存的偏好恢复），并保持不可编辑。
@@ -5130,8 +5334,22 @@ namespace RazerBatteryTray
                 }
 
                 bool isOptExpanded = IsAutoGameOptExpandedForSelectedDevice();
-                int targetPerfH = (int)(GetHardwarePerfCardBaseHeight(supportsCompMode, supportsLod, supportsHyperMode, supportsSpeedClick) * dpiScale);
+                int targetPerfH = (int)(GetHardwarePerfCardBaseHeightForCurrentDevice() * dpiScale);
                 AdjustPerformanceCardHeight(targetPerfH);
+
+                bool manualGrace = IsManualTuningWriteGraceActive();
+                if (!isGamingActive && manualGrace)
+                {
+                    // 手动写入后的 2.5s 宽限期内，阻止并发旧轮询快照反覆覆盖刚刚写入的硬件状态
+                    if (supportsCompMode) info.CompetitiveMode = desktopCompetitiveMode;
+                    if (supportsHyperMode) info.HyperMode = desktopHyperMode;
+                    if (supportsSpeedClick) { info.SpeedClickSlot1 = desktopSpeedClickSlot1; info.SpeedClickSlot2 = desktopSpeedClickSlot2; }
+                    if (supportsLod && desktopLodTenthsMm > 0) info.LodTenthsMm = desktopLodTenthsMm;
+                    if (supportsDebounce && desktopDebounceTimeMs >= 0) info.DebounceTimeMs = desktopDebounceTimeMs;
+                    if (supportsMotionSync) info.MotionSync = desktopMotionSync;
+                    if (supportsRippleControl) info.RippleControl = desktopRippleControl;
+                    if (supportsAngleSnap) info.AngleSnap = desktopAngleSnap;
+                }
 
                 bool showExpanded = supportsAutoGameRate && isOptExpanded;
                 if (chkAutoGameOpt != null)
@@ -5151,7 +5369,7 @@ namespace RazerBatteryTray
                 if (autoGameRateToggleItem != null)
                 {
                     autoGameRateToggleItem.Enabled = !rateWriteBlocked;
-                    autoGameRateToggleItem.ToolTipText = rateWriteBlocked ? "该设备不支持修改回报率" : "";
+                    autoGameRateToggleItem.ToolTipText = rateWriteBlocked ? Localization.T("该设备不支持修改回报率", "Polling rate write not supported") : "";
                 }
                 if (chkAutoGameDpi != null)
                 {
@@ -5174,7 +5392,7 @@ namespace RazerBatteryTray
                     competitiveModeMenuItem.Visible = supportsCompMode;
                     competitiveModeMenuItem.Checked = info.CompetitiveMode;
                 }
-                if (supportsCompMode && !isGamingActive)
+                if (supportsCompMode && !isGamingActive && !manualGrace)
                 {
                     desktopCompetitiveMode = info.CompetitiveMode;
                 }
@@ -5195,7 +5413,7 @@ namespace RazerBatteryTray
                     hyperModeMenuItem.Visible = supportsHyperMode;
                     hyperModeMenuItem.Checked = info.HyperMode;
                 }
-                if (supportsHyperMode && !isGamingActive)
+                if (supportsHyperMode && !isGamingActive && !manualGrace)
                 {
                     desktopHyperMode = info.HyperMode;
                 }
@@ -5211,14 +5429,17 @@ namespace RazerBatteryTray
                     autoGameSpeedClickToggleItem.Visible = supportsSpeedClick;
                     autoGameSpeedClickToggleItem.Checked = autoGameSpeedClickEnabled;
                 }
-                if (supportsSpeedClick && !isGamingActive)
+                if (supportsSpeedClick && !isGamingActive && !manualGrace)
                 {
                     desktopSpeedClickSlot1 = info.SpeedClickSlot1;
                     desktopSpeedClickSlot2 = info.SpeedClickSlot2;
                 }
                 if (chkAutoGameLod != null)
                 {
-                    chkAutoGameLod.Checked = autoGameLodEnabled;
+                    bool prevL = isUpdatingUI;
+                    isUpdatingUI = true;
+                    try { chkAutoGameLod.Checked = autoGameLodEnabled; }
+                    finally { isUpdatingUI = prevL; }
                 }
                 if (autoGameLodToggleItem != null)
                 {
@@ -5229,9 +5450,53 @@ namespace RazerBatteryTray
                 {
                     lodMenu.Visible = supportsLod;
                 }
-                if (supportsLod && !isGamingActive && !autoGameLodEnabled && info.LodTenthsMm > 0)
+                if (supportsLod && !isGamingActive && !manualGrace && info.LodTenthsMm > 0)
                 {
                     desktopLodTenthsMm = info.LodTenthsMm;
+                }
+                if (chkAutoGameDebounce != null)
+                {
+                    bool prevDb = isUpdatingUI;
+                    isUpdatingUI = true;
+                    try { chkAutoGameDebounce.Checked = autoGameDebounceEnabled; }
+                    finally { isUpdatingUI = prevDb; }
+                }
+                if (supportsDebounce && !isGamingActive && !manualGrace && info.DebounceTimeMs >= 0)
+                {
+                    desktopDebounceTimeMs = info.DebounceTimeMs;
+                }
+                if (chkAutoGameMotionSync != null)
+                {
+                    bool prevMs = isUpdatingUI;
+                    isUpdatingUI = true;
+                    try { chkAutoGameMotionSync.Checked = autoGameMotionSyncEnabled; }
+                    finally { isUpdatingUI = prevMs; }
+                }
+                if (supportsMotionSync && !isGamingActive && !manualGrace)
+                {
+                    desktopMotionSync = info.MotionSync;
+                }
+                if (chkAutoGameRippleControl != null)
+                {
+                    bool prevRp = isUpdatingUI;
+                    isUpdatingUI = true;
+                    try { chkAutoGameRippleControl.Checked = autoGameRippleControlEnabled; }
+                    finally { isUpdatingUI = prevRp; }
+                }
+                if (supportsRippleControl && !isGamingActive && !manualGrace)
+                {
+                    desktopRippleControl = info.RippleControl;
+                }
+                if (chkAutoGameAngleSnap != null)
+                {
+                    bool prevAs = isUpdatingUI;
+                    isUpdatingUI = true;
+                    try { chkAutoGameAngleSnap.Checked = autoGameAngleSnapEnabled; }
+                    finally { isUpdatingUI = prevAs; }
+                }
+                if (supportsAngleSnap && !isGamingActive && !manualGrace)
+                {
+                    desktopAngleSnap = info.AngleSnap;
                 }
                 if (chkAutoGameRate != null)
                 {

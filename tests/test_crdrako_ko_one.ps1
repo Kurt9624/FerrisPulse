@@ -857,5 +857,89 @@ Invoke-TestCase "9. 新增 4 项传感器与微动调校 (Motion Sync / Ripple /
     }
 }
 
+Invoke-TestCase "10. LOD 落盘与防覆写闭环：Group+Cmd 强隔离、非游戏态冷启/退出不覆写、英文标题与完整性能卡片高度守卫" {
+    # 1) Group+Cmd echo isolation (G0:0x88 Debounce vs G1:0x88 LOD; G0:0x8B PairedPid vs G1:0x8B HyperMode; 0xA2 reject)
+    $mMatch = $tHelper.GetMethod("MatchesExpectedGroupAndCmd")
+    $rxG0Db = New-Object byte[] 65
+    $rxG0Db[0] = 0x00; $rxG0Db[1] = 0xA1; $rxG0Db[5] = 0x00; $rxG0Db[6] = 0x88; $rxG0Db[7] = 0x01; $rxG0Db[8] = 0x04
+    Assert-True ([bool]$mMatch.Invoke($null, @([byte[]]$rxG0Db, [byte]0x00, [byte]0x88))) "G0:0x88 matches (0x00, 0x88)"
+    Assert-True (-not [bool]$mMatch.Invoke($null, @([byte[]]$rxG0Db, [byte]0x01, [byte]0x88))) "G0:0x88 rejected for LOD (0x01, 0x88)"
+
+    $rxG1Lod = New-Object byte[] 64
+    $rxG1Lod[0] = 0xA1; $rxG1Lod[4] = 0x01; $rxG1Lod[5] = 0x88; $rxG1Lod[6] = 0x01; $rxG1Lod[7] = 0x01
+    Assert-True ([bool]$mMatch.Invoke($null, @([byte[]]$rxG1Lod, [byte]0x01, [byte]0x88))) "64B G1:0x88 matches (0x01, 0x88)"
+    Assert-True (-not [bool]$mMatch.Invoke($null, @([byte[]]$rxG1Lod, [byte]0x00, [byte]0x88))) "64B G1:0x88 rejected for Debounce (0x00, 0x88)"
+
+    $rxG0Pid = New-Object byte[] 64
+    $rxG0Pid[0] = 0xA1; $rxG0Pid[4] = 0x00; $rxG0Pid[5] = 0x8B
+    Assert-True (-not [bool]$mMatch.Invoke($null, @([byte[]]$rxG0Pid, [byte]0x01, [byte]0x8B))) "G0:0x8B rejected for HyperMode (0x01, 0x8B)"
+
+    $rxRej = New-Object byte[] 64
+    $rxRej[0] = 0xA2; $rxRej[4] = 0x01; $rxRej[5] = 0x08
+    Assert-True (-not [bool]$mMatch.Invoke($null, @([byte[]]$rxRej, [byte]0x01, [byte]0x08))) "0xA2 firmware rejection frame is rejected"
+
+    # 2) UpdatePerformanceSection: preserves full 8-capability card height, preserves English lblPerfTitle, syncs desktopLodTenthsMm even when autoGameLodEnabled=true
+    $tLoc = $asm.GetType("RazerBatteryTray.Localization", $true)
+    $tLang = $asm.GetType("RazerBatteryTray.AppLanguage", $true)
+    $origLang = $tLoc.GetProperty("CurrentLanguage").GetValue($null, $null)
+    $form = New-SandboxMainForm $true
+    try {
+        $dev = [Activator]::CreateInstance($tInfo)
+        $dev.DeviceId = "CRDRAKO:373E:006B"
+        $dev.Brand = "CRDRAKO"
+        $dev.DeviceName = "CRDRAKO KO-ONE"
+        $dev.Category = [Enum]::Parse($tCat, "Mouse")
+        $dev.BatteryPercent = 90
+        $dev.PollingRate = 2000
+        $dev.Dpi = 1600; $dev.DpiY = 1600; $dev.DpiStage = 2
+        $dev.DpiStages = [int[]]@(800, 1600, 2400, 3200)
+        $dev.DpiStagesY = [int[]]@(800, 1600, 2400, 3200)
+        $dev.DpiStageCount = 4
+        $dev.LodTenthsMm = 10
+        $dev.DebounceTimeMs = 2
+        $dev.MotionSync = $true
+        $dev.RippleControl = $true
+        $dev.AngleSnap = $false
+        $tReg.GetMethod("EnsureCapabilitiesInitialized").Invoke($null, @($dev)) | Out-Null
+
+        $tMain.GetField("selectedDevice", $BF).SetValue($form, $dev)
+        $tMain.GetField("lastInfo", $BF).SetValue($form, $dev)
+        $tMain.GetField("isGamingActive", $BF).SetValue($form, $false)
+        $tMain.GetField("autoGameLodEnabled", $BF).SetValue($form, $true)
+        $tMain.GetField("desktopLodTenthsMm", $BF).SetValue($form, [int]7)
+        $tMain.GetField("desktopDebounceTimeMs", $BF).SetValue($form, [int]4)
+        $tMain.GetField("lastManualTuningWriteTicks", $BF).SetValue($form, [long]0)
+
+        # Non-gaming PerformStartupDesktopCalibration adopts real hardware LOD (10=1mm) instead of keeping stale 7 (0.7mm)
+        $tMain.GetMethod("PerformStartupDesktopCalibration", $BF).Invoke($form, @($dev)) | Out-Null
+        Assert-Equal 10 ([int]$tMain.GetField("desktopLodTenthsMm", $BF).GetValue($form)) "Startup calibration adopts hardware LOD 1mm instead of overwriting"
+        Assert-Equal 2 ([int]$tMain.GetField("desktopDebounceTimeMs", $BF).GetValue($form)) "Startup calibration adopts hardware Debounce 2ms"
+        Assert-True ([bool]$tMain.GetField("desktopMotionSync", $BF).GetValue($form)) "Startup calibration adopts hardware MotionSync ON"
+        Assert-True ([bool]$tMain.GetField("desktopRippleControl", $BF).GetValue($form)) "Startup calibration adopts hardware RippleControl ON"
+
+        # Reset desktopLodTenthsMm to stale 7 while autoGameLodEnabled=true, verify UpdatePerformanceSection syncs it to 10
+        $tMain.GetField("desktopLodTenthsMm", $BF).SetValue($form, [int]7)
+        $tLoc.GetMethod("SetLanguage").Invoke($null, @([Enum]::Parse($tLang, "EnUs"), $false)) | Out-Null
+        $tMain.GetMethod("UpdatePerformanceSection", $BF).Invoke($form, @($dev, $dev.BrandColor)) | Out-Null
+        Assert-Equal 10 ([int]$tMain.GetField("desktopLodTenthsMm", $BF).GetValue($form)) "UpdatePerformanceSection syncs desktopLodTenthsMm even when autoGameLodEnabled=true"
+
+        $lblPerfTitle = $tMain.GetField("lblPerfTitle", $BF).GetValue($form)
+        Assert-Equal ($tLoc.GetMethod("Get").Invoke($null, @("perf.card_title"))) $lblPerfTitle.Text "UpdatePerformanceSection keeps English perf.card_title"
+
+        $cardPerf = $tMain.GetField("cardPerformance", $BF).GetValue($form)
+        $dpiScale = [float]$tMain.GetField("dpiScale", $BF).GetValue($form)
+        $expectedFullH = [int]([int]$tMain.GetMethod("GetHardwarePerfCardBaseHeightForCurrentDevice", $BF).Invoke($form, $null) * $dpiScale)
+        Assert-True ($cardPerf.Height -ge ($expectedFullH - 2)) ("UpdatePerformanceSection preserves full 8-capability cardPerformance height (" + $cardPerf.Height + " vs " + $expectedFullH + ")")
+
+        # 3) Non-gaming RestoreDesktopSettingsSynchronous source guard: never uses (isGamingActive || curDev.LodTenthsMm != desktopLodTenthsMm)
+        $hwSrc = [IO.File]::ReadAllText((Join-Path $root "src\UI\Forms\MainForm.Hardware.cs"), [System.Text.Encoding]::UTF8)
+        Assert-True (-not $hwSrc.Contains("isGamingActive || (curDev.LodTenthsMm > 0 && curDev.LodTenthsMm != desktopLodTenthsMm)")) "RestoreDesktopSettingsSynchronous no longer overwrites LOD when non-gaming"
+        Assert-True ($hwSrc.Contains("if (isGamingActive && IsDeviceSupportingLod(curDev) && autoGameLodEnabled && desktopLodTenthsMm > 0)")) "RestoreDesktopSettingsSynchronous strictly requires isGamingActive for LOD restore"
+    } finally {
+        $tLoc.GetMethod("SetLanguage").Invoke($null, @($origLang, $false)) | Out-Null
+        $form.Dispose()
+    }
+}
+
 Write-Host "`nALL CRDRAKO KO-ONE TESTS PASSED." -ForegroundColor Green
 exit 0
